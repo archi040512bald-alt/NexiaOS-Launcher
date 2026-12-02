@@ -86,7 +86,7 @@ class Main : Activity() {
             }
 
             override fun onScaleEnd(d: ScaleGestureDetector) {
-                if (!edit) pager.animate().scaleX(1f).scaleY(1f).setDuration(200).start()
+                if (!edit) pager.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(200).start()
             }
         })
     }
@@ -176,8 +176,10 @@ class Main : Activity() {
     override fun onResume() {
         super.onResume()
         if (pager.alpha < 1f) {
+            // небольшая задержка: приложение ещё закрывается поверх рабочего стола
             pager.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(260).setInterpolator(DecelerateInterpolator()).start()
+                .setStartDelay(90).setDuration(340)
+                .setInterpolator(DecelerateInterpolator(1.5f)).start()
         }
     }
 
@@ -217,7 +219,7 @@ class Main : Activity() {
             hd.animate().alpha(1f).setDuration(240).start()
         }
         val sc = if (on) .88f else 1f
-        pager.animate().scaleX(sc).scaleY(sc).setDuration(260)
+        pager.animate().scaleX(sc).scaleY(sc).setStartDelay(0).setDuration(260)
             .setInterpolator(DecelerateInterpolator()).start()
         refresh()
     }
@@ -263,7 +265,7 @@ class Main : Activity() {
                 Intent(a.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
                 o.toBundle()
             )
-            pager.animate().alpha(0f).scaleX(1.12f).scaleY(1.12f).setDuration(220).start()
+            pager.animate().alpha(0f).scaleX(1.12f).scaleY(1.12f).setStartDelay(0).setDuration(220).start()
         } catch (e: Exception) {
         }
     }
