@@ -49,7 +49,7 @@ class Main : Activity() {
     private var acc = 1f
 
     private lateinit var root: LinearLayout
-    private lateinit var top: LinearLayout
+    private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
     private lateinit var dots: LinearLayout
@@ -105,7 +105,7 @@ class Main : Activity() {
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
 
         // верхняя панель: «Готово»
-        top = LinearLayout(this).apply {
+        hd = LinearLayout(this).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             visibility = View.GONE
             addView(TextView(context).apply {
@@ -142,7 +142,7 @@ class Main : Activity() {
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(top, LinearLayout.LayoutParams(-1, 56.dp()))
+            addView(hd, LinearLayout.LayoutParams(-1, 56.dp()))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dots, LinearLayout.LayoutParams(-1, 28.dp()))
             addView(bar, LinearLayout.LayoutParams(-1, -2))
@@ -196,14 +196,14 @@ class Main : Activity() {
         if (on) root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         else sp.edit().putStringSet("h", HashSet(hidden)).apply()
 
-        top.visibility = if (on) View.VISIBLE else View.GONE
+        hd.visibility = if (on) View.VISIBLE else View.GONE
         bar.visibility = if (on) View.VISIBLE else View.GONE
         if (on) {
             bar.alpha = 0f
             bar.translationY = 40.dp().toFloat()
             bar.animate().alpha(1f).translationY(0f).setDuration(240).start()
-            top.alpha = 0f
-            top.animate().alpha(1f).setDuration(240).start()
+            hd.alpha = 0f
+            hd.animate().alpha(1f).setDuration(240).start()
             pager.scaleX = .9f
             pager.scaleY = .9f
             pager.animate().scaleX(1f).scaleY(1f).setDuration(260)
