@@ -37,9 +37,9 @@ class App(val label: String, val icon: Drawable, val pkg: String, val intent: In
 @Suppress("DEPRECATION")
 class Main : Activity() {
 
-    private val C = 4          // колонки
-    private val R = 6          // строки
-    private val N = C * R      // иконок на странице
+    private val COLS = 4          // колонки
+    private val ROWS = 6          // строки
+    private val PER = COLS * ROWS      // иконок на странице
 
     private var all = listOf<App>()
     private var apps = listOf<App>()
@@ -125,7 +125,7 @@ class Main : Activity() {
             setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
             val l = LinearLayout.LayoutParams(0, -2, 1f)
             addView(btn(0, "Обои") {
-                try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (_: Exception) {}
+                try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (e: Exception) {}
             }, l)
             addView(btn(1, "Главная") {
                 sp.edit().putInt("home", pager.currentItem).apply()
@@ -136,7 +136,7 @@ class Main : Activity() {
             }, l)
             addView(btn(3, "Настройки") {
                 try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {} }
+                catch (e: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (e: Exception) {} }
             }, l)
         }
 
@@ -254,7 +254,7 @@ class Main : Activity() {
                 o.toBundle()
             )
             pager.animate().alpha(0f).scaleX(1.12f).scaleY(1.12f).setDuration(220).start()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
         }
     }
 
@@ -263,7 +263,7 @@ class Main : Activity() {
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    } catch (_: Exception) {
+    } catch (e: Exception) {
     }
 
     // ---------- индикатор страниц ----------
@@ -439,7 +439,7 @@ class Main : Activity() {
     inner class H(page: LinearLayout, val cells: List<Cell>) : RecyclerView.ViewHolder(page)
 
     inner class Pg : RecyclerView.Adapter<H>() {
-        override fun getItemCount() = maxOf(1, (apps.size + N - 1) / N)
+        override fun getItemCount() = maxOf(1, (apps.size + PER - 1) / PER)
 
         override fun onCreateViewHolder(p: ViewGroup, t: Int): H {
             val cells = ArrayList<Cell>()
@@ -448,10 +448,10 @@ class Main : Activity() {
                 layoutParams = RecyclerView.LayoutParams(-1, -1)
                 setPadding(8.dp(), 0, 8.dp(), 0)
             }
-            repeat(R) {
+            repeat(ROWS) {
                 val row = LinearLayout(this@Main)
                 page.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
-                repeat(C) {
+                repeat(COLS) {
                     val c = Cell()
                     cells += c
                     row.addView(c, LinearLayout.LayoutParams(0, -1, 1f))
@@ -461,7 +461,7 @@ class Main : Activity() {
         }
 
         override fun onBindViewHolder(h: H, p: Int) {
-            h.cells.forEachIndexed { i, c -> c.bind(apps.getOrNull(p * N + i)) }
+            h.cells.forEachIndexed { i, c -> c.bind(apps.getOrNull(p * PER + i)) }
         }
     }
 }
