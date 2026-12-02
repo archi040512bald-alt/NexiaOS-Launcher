@@ -73,9 +73,20 @@ class Main : Activity() {
 
             override fun onScale(d: ScaleGestureDetector): Boolean {
                 acc *= d.scaleFactor
-                if (!edit && acc < .8f) { setEdit(true); acc = 1f }
-                else if (edit && acc > 1.25f) { setEdit(false); acc = 1f }
+                if (!edit) {
+                    // рабочий стол плавно «отъезжает» вслед за пальцами
+                    val k = ((1f - acc) / .2f).coerceIn(0f, 1f)
+                    val s = 1f - .12f * k
+                    pager.animate().cancel()
+                    pager.scaleX = s
+                    pager.scaleY = s
+                    if (acc < .8f) { setEdit(true); acc = 1f }
+                } else if (acc > 1.25f) { setEdit(false); acc = 1f }
                 return true
+            }
+
+            override fun onScaleEnd(d: ScaleGestureDetector) {
+                if (!edit) pager.animate().scaleX(1f).scaleY(1f).setDuration(200).start()
             }
         })
     }
@@ -204,11 +215,10 @@ class Main : Activity() {
             bar.animate().alpha(1f).translationY(0f).setDuration(240).start()
             hd.alpha = 0f
             hd.animate().alpha(1f).setDuration(240).start()
-            pager.scaleX = .9f
-            pager.scaleY = .9f
-            pager.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                .setInterpolator(DecelerateInterpolator()).start()
         }
+        val sc = if (on) .88f else 1f
+        pager.animate().scaleX(sc).scaleY(sc).setDuration(260)
+            .setInterpolator(DecelerateInterpolator()).start()
         refresh()
     }
 
@@ -294,7 +304,7 @@ class Main : Activity() {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = Color.WHITE
-            strokeWidth = 1.8f
+            strokeWidth = 1.6f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
@@ -312,9 +322,11 @@ class Main : Activity() {
                 }
                 1 -> { // главная
                     c.drawPath(Path().apply {
-                        moveTo(3f, 11f); lineTo(12f, 3f); lineTo(21f, 11f)
-                        moveTo(5.5f, 9.5f); lineTo(5.5f, 21f); lineTo(18.5f, 21f); lineTo(18.5f, 9.5f)
-                        moveTo(10f, 21f); lineTo(10f, 14f); lineTo(14f, 14f); lineTo(14f, 21f)
+                        moveTo(3.5f, 11f); lineTo(12f, 3.5f); lineTo(20.5f, 11f)
+                        moveTo(5.5f, 9.5f); lineTo(5.5f, 18f); quadTo(5.5f, 20f, 7.5f, 20f)
+                        lineTo(16.5f, 20f); quadTo(18.5f, 20f, 18.5f, 18f); lineTo(18.5f, 9.5f)
+                        moveTo(9.5f, 20f); lineTo(9.5f, 15f); quadTo(9.5f, 13.5f, 12f, 13.5f)
+                        quadTo(14.5f, 13.5f, 14.5f, 15f); lineTo(14.5f, 20f)
                     }, p)
                 }
                 2 -> { // виджеты
@@ -322,15 +334,19 @@ class Main : Activity() {
                     c.drawLine(3f, 10f, 21f, 10f, p)
                     c.drawLine(10f, 10f, 10f, 20f, p)
                 }
-                else -> { // настройки
-                    c.drawCircle(12f, 12f, 3f, p)
-                    c.drawCircle(12f, 12f, 7f, p)
-                    for (i in 0 until 8) {
-                        c.save()
-                        c.rotate(i * 45f, 12f, 12f)
-                        c.drawLine(12f, 2f, 12f, 5f, p)
-                        c.restore()
+                else -> { // настройки (шестерёнка)
+                    val g = Path()
+                    for (t in 0 until 8) {
+                        for ((d, r) in listOf(-13f to 7.3f, -8f to 9.6f, 8f to 9.6f, 13f to 7.3f)) {
+                            val a = Math.toRadians((t * 45 + d).toDouble())
+                            val x = 12f + r * Math.cos(a).toFloat()
+                            val y = 12f + r * Math.sin(a).toFloat()
+                            if (t == 0 && d == -13f) g.moveTo(x, y) else g.lineTo(x, y)
+                        }
                     }
+                    g.close()
+                    c.drawPath(g, p)
+                    c.drawCircle(12f, 12f, 3.2f, p)
                 }
             }
         }
@@ -342,14 +358,14 @@ class Main : Activity() {
         addView(FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0x40FFFFFF)
+                setColor(0x33FFFFFF)
                 setStroke(1.dp(), 0x33FFFFFF)
             }
-            addView(Ic(k), FrameLayout.LayoutParams(30.dp(), 30.dp(), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(72.dp(), 72.dp()))
+            addView(Ic(k), FrameLayout.LayoutParams(24.dp(), 24.dp(), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(64.dp(), 64.dp()))
         addView(TextView(context).apply {
             text = label
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
