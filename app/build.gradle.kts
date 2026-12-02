@@ -10,15 +10,25 @@ android {
         applicationId = "x.l"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // номер сборки из GitHub: каждая новая версия ставится поверх старой
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.$versionCode"
+    }
+    signingConfigs {
+        // постоянный ключ (k.txt -> k.p12 в сборке): подпись одна и та же всегда
+        create("r") {
+            storeFile = file("k.p12")
+            storePassword = "android"
+            keyAlias = "k"
+            keyPassword = "android"
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("r")
         }
     }
     // короткие пути: app/k (код), app/r (ресурсы)
