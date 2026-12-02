@@ -6,7 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -14,11 +17,17 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import java.util.concurrent.Executors
@@ -32,11 +41,20 @@ class Main : Activity() {
     private val R = 6          // строки
     private val N = C * R      // иконок на странице
 
+    private var all = listOf<App>()
     private var apps = listOf<App>()
+    private val hidden = HashSet<String>()
+    private var edit = false
+    private var first = true
+    private var acc = 1f
+
     private lateinit var root: LinearLayout
+    private lateinit var top: LinearLayout
+    private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
     private lateinit var dots: LinearLayout
     private val bg = Executors.newSingleThreadExecutor()
+    private val sp by lazy { getSharedPreferences("p", 0) }
 
     private val rx = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = load()
@@ -44,8 +62,34 @@ class Main : Activity() {
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
+    // ---------- щипок ----------
+
+    private val sd by lazy {
+        ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(d: ScaleGestureDetector): Boolean {
+                acc = 1f
+                return true
+            }
+
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                acc *= d.scaleFactor
+                if (!edit && acc < .8f) { setEdit(true); acc = 1f }
+                else if (edit && acc > 1.25f) { setEdit(false); acc = 1f }
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        sd.onTouchEvent(e)
+        return super.dispatchTouchEvent(e)
+    }
+
+    // ---------- жизненный цикл ----------
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        hidden.addAll(sp.getStringSet("h", emptySet())!!)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -60,10 +104,48 @@ class Main : Activity() {
         }
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
 
+        // верхняя панель: «Готово»
+        top = LinearLayout(this).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(TextView(context).apply {
+                text = "Готово"
+                textSize = 18f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(24.dp(), 10.dp(), 24.dp(), 10.dp())
+                background = GradientDrawable().apply { cornerRadius = 40.dp().toFloat(); setColor(0xFF2F80FF.toInt()) }
+                setOnClickListener { setEdit(false) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, 20.dp(), 0) })
+        }
+
+        // нижняя панель: Обои / Главная / Виджеты / Настройки
+        bar = LinearLayout(this).apply {
+            visibility = View.GONE
+            setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
+            val l = LinearLayout.LayoutParams(0, -2, 1f)
+            addView(btn(0, "Обои") {
+                try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (_: Exception) {}
+            }, l)
+            addView(btn(1, "Главная") {
+                sp.edit().putInt("home", pager.currentItem).apply()
+                Toast.makeText(context, "Главная страница: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
+            }, l)
+            addView(btn(2, "Виджеты") {
+                Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
+            }, l)
+            addView(btn(3, "Настройки") {
+                try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {} }
+            }, l)
+        }
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(top, LinearLayout.LayoutParams(-1, 56.dp()))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dots, LinearLayout.LayoutParams(-1, 28.dp()))
+            addView(bar, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 v.setPadding(0, i.systemWindowInsetTop + 8.dp(), 0, i.systemWindowInsetBottom + 8.dp())
                 i
@@ -82,7 +164,6 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // плавный возврат после закрытия приложения
         if (pager.alpha < 1f) {
             pager.animate().alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(260).setInterpolator(DecelerateInterpolator()).start()
@@ -91,17 +172,50 @@ class Main : Activity() {
 
     override fun onNewIntent(i: Intent?) {
         super.onNewIntent(i)
-        if (i?.hasCategory(Intent.CATEGORY_HOME) == true) pager.setCurrentItem(0, true)
+        if (i?.hasCategory(Intent.CATEGORY_HOME) == true) {
+            if (edit) setEdit(false) else pager.setCurrentItem(sp.getInt("home", 0), true)
+        }
     }
 
     override fun onBackPressed() {
-        if (pager.currentItem != 0) pager.setCurrentItem(0, true)
+        if (edit) setEdit(false)
+        else if (pager.currentItem != 0) pager.setCurrentItem(0, true)
     }
 
     override fun onDestroy() {
         unregisterReceiver(rx)
         bg.shutdown()
         super.onDestroy()
+    }
+
+    // ---------- режим редактирования ----------
+
+    private fun setEdit(on: Boolean) {
+        if (edit == on) return
+        edit = on
+        if (on) root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        else sp.edit().putStringSet("h", HashSet(hidden)).apply()
+
+        top.visibility = if (on) View.VISIBLE else View.GONE
+        bar.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) {
+            bar.alpha = 0f
+            bar.translationY = 40.dp().toFloat()
+            bar.animate().alpha(1f).translationY(0f).setDuration(240).start()
+            top.alpha = 0f
+            top.animate().alpha(1f).setDuration(240).start()
+            pager.scaleX = .9f
+            pager.scaleY = .9f
+            pager.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
+        refresh()
+    }
+
+    private fun refresh() {
+        apps = if (edit) all else all.filter { it.pkg !in hidden }
+        pager.adapter!!.notifyDataSetChanged()
+        buildDots()
     }
 
     // ---------- данные ----------
@@ -121,9 +235,12 @@ class Main : Activity() {
             }
             .sortedBy { it.label.lowercase() }
         runOnUiThread {
-            apps = list
-            pager.adapter!!.notifyDataSetChanged()
-            buildDots()
+            all = list
+            refresh()
+            if (first) {
+                first = false
+                pager.setCurrentItem(minOf(sp.getInt("home", 0), pager.adapter!!.itemCount - 1), false)
+            }
         }
     }
 
@@ -171,16 +288,96 @@ class Main : Activity() {
         }
     }
 
+    // ---------- кнопки нижней панели ----------
+
+    inner class Ic(val k: Int) : View(this@Main) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.WHITE
+            strokeWidth = 1.8f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(c: Canvas) {
+            val s = width / 24f
+            c.scale(s, s)
+            when (k) {
+                0 -> { // обои
+                    c.drawRoundRect(3f, 4f, 21f, 20f, 3f, 3f, p)
+                    c.drawCircle(9f, 10f, 1.6f, p)
+                    c.drawPath(Path().apply {
+                        moveTo(3f, 17f); lineTo(9f, 12f); lineTo(14f, 16f); lineTo(17f, 13f); lineTo(21f, 17f)
+                    }, p)
+                }
+                1 -> { // главная
+                    c.drawPath(Path().apply {
+                        moveTo(3f, 11f); lineTo(12f, 3f); lineTo(21f, 11f)
+                        moveTo(5.5f, 9.5f); lineTo(5.5f, 21f); lineTo(18.5f, 21f); lineTo(18.5f, 9.5f)
+                        moveTo(10f, 21f); lineTo(10f, 14f); lineTo(14f, 14f); lineTo(14f, 21f)
+                    }, p)
+                }
+                2 -> { // виджеты
+                    c.drawRoundRect(3f, 4f, 21f, 20f, 3f, 3f, p)
+                    c.drawLine(3f, 10f, 21f, 10f, p)
+                    c.drawLine(10f, 10f, 10f, 20f, p)
+                }
+                else -> { // настройки
+                    c.drawCircle(12f, 12f, 3f, p)
+                    c.drawCircle(12f, 12f, 7f, p)
+                    for (i in 0 until 8) {
+                        c.save()
+                        c.rotate(i * 45f, 12f, 12f)
+                        c.drawLine(12f, 2f, 12f, 5f, p)
+                        c.restore()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun btn(k: Int, label: String, f: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        addView(FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x40FFFFFF)
+                setStroke(1.dp(), 0x33FFFFFF)
+            }
+            addView(Ic(k), FrameLayout.LayoutParams(30.dp(), 30.dp(), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(72.dp(), 72.dp()))
+        addView(TextView(context).apply {
+            text = label
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
+            setPadding(0, 8.dp(), 0, 0)
+        }, LinearLayout.LayoutParams(-2, -2))
+        setOnClickListener { f() }
+    }
+
     // ---------- сетка 4x6 ----------
 
     inner class Cell : LinearLayout(this@Main) {
         val img = ImageView(context)
         val tv = TextView(context)
+        val ck = TextView(context)
 
         init {
             orientation = VERTICAL
             gravity = Gravity.CENTER
-            addView(img, LayoutParams(52.dp(), 52.dp()))
+            val box = FrameLayout(context)
+            box.addView(img, FrameLayout.LayoutParams(52.dp(), 52.dp(), Gravity.CENTER))
+            ck.apply {
+                gravity = Gravity.CENTER
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                visibility = GONE
+            }
+            box.addView(ck, FrameLayout.LayoutParams(22.dp(), 22.dp(), Gravity.TOP or Gravity.END))
+            addView(box, LinearLayout.LayoutParams(64.dp(), 58.dp()))
             tv.apply {
                 setTextColor(Color.WHITE)
                 textSize = 11f
@@ -190,13 +387,26 @@ class Main : Activity() {
                 setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
                 setPadding(4.dp(), 5.dp(), 4.dp(), 0)
             }
-            addView(tv, LayoutParams(-1, -2))
+            addView(tv, LinearLayout.LayoutParams(-1, -2))
         }
 
         override fun setPressed(p: Boolean) {
             super.setPressed(p)
             val s = if (p) .88f else 1f
             animate().scaleX(s).scaleY(s).setDuration(100).start()
+        }
+
+        private fun paint(a: App) {
+            val h = a.pkg in hidden
+            img.alpha = if (h) .5f else 1f
+            ck.text = if (h) "✓" else ""
+            ck.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (h) setColor(0xFF2F80FF.toInt()) else {
+                    setColor(0x55000000)
+                    setStroke(2.dp(), Color.WHITE)
+                }
+            }
         }
 
         fun bind(a: App?) {
@@ -209,8 +419,20 @@ class Main : Activity() {
             visibility = VISIBLE
             img.setImageDrawable(a.icon)
             tv.text = a.label
-            setOnClickListener { launch(a, img) }
-            setOnLongClickListener { info(a); true }
+            if (edit) {
+                ck.visibility = VISIBLE
+                paint(a)
+                setOnLongClickListener(null)
+                setOnClickListener {
+                    if (!hidden.remove(a.pkg)) hidden.add(a.pkg)
+                    paint(a)
+                }
+            } else {
+                ck.visibility = GONE
+                img.alpha = 1f
+                setOnClickListener { launch(a, img) }
+                setOnLongClickListener { info(a); true }
+            }
         }
     }
 
@@ -219,7 +441,7 @@ class Main : Activity() {
     inner class Pg : RecyclerView.Adapter<H>() {
         override fun getItemCount() = maxOf(1, (apps.size + N - 1) / N)
 
-        override fun onCreateViewHolder(p: android.view.ViewGroup, t: Int): H {
+        override fun onCreateViewHolder(p: ViewGroup, t: Int): H {
             val cells = ArrayList<Cell>()
             val page = LinearLayout(this@Main).apply {
                 orientation = LinearLayout.VERTICAL
