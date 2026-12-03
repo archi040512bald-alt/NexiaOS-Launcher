@@ -2,6 +2,8 @@ package x
 
 import android.app.Activity
 import android.animation.Animator
+import android.animation.ArgbEvaluator
+import kotlin.math.pow
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
@@ -61,6 +63,11 @@ class Main : Activity() {
     private var cardAnim: ValueAnimator? = null
     private var cardTime = 0L
     private val rIcon = IntArray(4)   // x, y, ширина, высота иконки-источника
+    private var blob: View? = null
+    private var blobAnim: ValueAnimator? = null
+    private var blobTime = 0L
+    private var bx = 0f
+    private var by = 0f
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -158,7 +165,7 @@ class Main : Activity() {
                 Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
             }, l)
             addView(btn(3, "Настройки") {
-                startActivity(Intent(context, Cfg::class.java))
+                openCfg(it)
             }, l)
         }
 
@@ -190,6 +197,9 @@ class Main : Activity() {
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
             if (SystemClock.uptimeMillis() - cardTime > 120_000) removeCard() else collapse(110)
+        }
+        if (blob != null) {
+            if (SystemClock.uptimeMillis() - blobTime > 120_000) removeBlob() else collapseBlob(100)
         }
     }
 
@@ -362,6 +372,95 @@ class Main : Activity() {
         go(1f, 0f, 300, delay, AccelerateDecelerateInterpolator()) { removeCard() }
     }
 
+    // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
+    // (параметры сняты по кадрам видео-макета: старт ~35% x 41% экрана, наклон -17°,
+    //  рост ~0,85 с с замедлением, цвет от светло-синего к #1B3DAD)
+
+    private fun placeBlob(p: Float) {
+        val v = blob ?: return
+        val w = frame.width.toFloat()
+        val h = frame.height.toFloat()
+        val w0 = .352f * w
+        val h0 = .407f * h
+        val cx = (bx - .186f * w).coerceIn(w0 / 2, w - w0 / 2)
+        val cy = (by - .159f * h).coerceIn(h0 / 2, h - h0 / 2)
+        val q = 1 - p
+        val l = (cx - w0 / 2) * q
+        val t = (cy - h0 / 2) * q
+        val r = (cx + w0 / 2) + (w - cx - w0 / 2) * p
+        val b = (cy + h0 / 2) + (h - cy - h0 / 2) * p
+        val lp = v.layoutParams as FrameLayout.LayoutParams
+        lp.leftMargin = l.toInt()
+        lp.topMargin = t.toInt()
+        lp.width = (r - l).toInt()
+        lp.height = (b - t).toInt()
+        v.layoutParams = lp
+        (v.background as GradientDrawable).apply {
+            cornerRadius = w0 / 2 * q
+            setColor(ArgbEvaluator().evaluate(p.pow(.6f), 0xFF7890D2.toInt(), 0xFF1B3DAD.toInt()) as Int)
+        }
+        v.rotation = -17f * q.pow(1.2f)
+        v.alpha = (p / .3f).coerceAtMost(1f)
+    }
+
+    private fun animBlob(open: Boolean, ms: Long, delay: Long, end: () -> Unit) {
+        blobAnim?.cancel()
+        val ip = DecelerateInterpolator(1.1f)
+        blobAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms
+            startDelay = delay
+            addUpdateListener {
+                val x = ip.getInterpolation(it.animatedValue as Float)
+                placeBlob(if (open) x else 1 - x)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                var off = false
+                override fun onAnimationCancel(a: Animator) { off = true }
+                override fun onAnimationEnd(a: Animator) { if (!off) end() }
+            })
+            start()
+        }
+    }
+
+    private fun openCfg(src: View) {
+        if (blob != null) return
+        val loc = IntArray(2)
+        src.getLocationInWindow(loc)
+        bx = loc[0] + src.width / 2f
+        by = loc[1] + src.height / 2f
+        val v = View(this).apply {
+            background = GradientDrawable().apply { setColor(0xFF7890D2.toInt()) }
+            alpha = 0f
+        }
+        frame.addView(v, FrameLayout.LayoutParams(1, 1))
+        blob = v
+        blobTime = SystemClock.uptimeMillis()
+        animBlob(true, 850, 0) {}
+        frame.postDelayed({
+            try {
+                startActivity(
+                    Intent(this, Cfg::class.java),
+                    ActivityOptions.makeCustomAnimation(this, R.anim.c_in, 0).toBundle()
+                )
+            } catch (e: Exception) {
+                collapseBlob(0)
+            }
+        }, 520)
+    }
+
+    private fun collapseBlob(delay: Long) {
+        if (blob == null) return
+        blobAnim?.cancel()
+        placeBlob(1f)
+        animBlob(false, 460, delay) { removeBlob() }
+    }
+
+    private fun removeBlob() {
+        blobAnim?.cancel()
+        blob?.let { frame.removeView(it) }
+        blob = null
+    }
+
     private fun removeCard() {
         cardAnim?.cancel()
         card?.let { frame.removeView(it) }
@@ -453,7 +552,7 @@ class Main : Activity() {
         }
     }
 
-    private fun btn(k: Int, label: String, f: () -> Unit) = LinearLayout(this).apply {
+    private fun btn(k: Int, label: String, f: (View) -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         addView(FrameLayout(context).apply {
@@ -472,7 +571,7 @@ class Main : Activity() {
             setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
             setPadding(0, 8.dp(), 0, 0)
         }, LinearLayout.LayoutParams(-2, -2))
-        setOnClickListener { f() }
+        setOnClickListener { f(this) }
     }
 
     // ---------- сетка 4x6 ----------
