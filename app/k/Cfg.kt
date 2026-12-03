@@ -224,6 +224,11 @@ class Cfg : Activity() {
         }
     }
 
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(0, R.anim.c_out)
+    }
+
     // ---------- действия ----------
 
     private fun soon() = Toast.makeText(this, "Скоро", Toast.LENGTH_SHORT).show()
