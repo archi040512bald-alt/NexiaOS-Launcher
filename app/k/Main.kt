@@ -1,7 +1,13 @@
 package x
 
 import android.app.Activity
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.ActivityOptions
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -48,7 +54,13 @@ class Main : Activity() {
     private var first = true
     private var acc = 1f
 
+    private lateinit var frame: FrameLayout
     private lateinit var root: LinearLayout
+    private var card: FrameLayout? = null
+    private var cardIcon: ImageView? = null
+    private var cardAnim: ValueAnimator? = null
+    private var cardTime = 0L
+    private val rIcon = IntArray(4)   // x, y, ширина, высота иконки-источника
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -162,7 +174,8 @@ class Main : Activity() {
                 i
             }
         }
-        setContentView(root)
+        frame = FrameLayout(this).apply { addView(root, FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(frame)
 
         registerReceiver(rx, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -175,11 +188,9 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (pager.alpha < 1f) {
-            // небольшая задержка: приложение ещё закрывается поверх рабочего стола
-            pager.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setStartDelay(90).setDuration(340)
-                .setInterpolator(DecelerateInterpolator(1.5f)).start()
+        // приложение закрылось: карточка сворачивается обратно в иконку
+        if (card != null) {
+            if (SystemClock.uptimeMillis() - cardTime > 120_000) removeCard() else collapse(110)
         }
     }
 
@@ -259,15 +270,104 @@ class Main : Activity() {
     // ---------- запуск с анимацией ----------
 
     private fun launch(a: App, src: View) {
-        val o = ActivityOptions.makeScaleUpAnimation(src, 0, 0, src.width, src.height)
-        try {
-            startActivity(
-                Intent(a.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
-                o.toBundle()
-            )
-            pager.animate().alpha(0f).scaleX(1.12f).scaleY(1.12f).setStartDelay(0).setDuration(220).start()
-        } catch (e: Exception) {
+        expand(a, src)
+        val o = ActivityOptions.makeCustomAnimation(this, R.anim.c_in, 0)
+        frame.postDelayed({
+            try {
+                startActivity(
+                    Intent(a.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                    o.toBundle()
+                )
+            } catch (e: Exception) {
+                collapse(0)
+            }
+        }, 130)
+    }
+
+    // ---------- карточка: иконка -> экран -> иконка ----------
+
+    private fun avg(a: App): Int = try {
+        val d = a.icon.constantState!!.newDrawable().mutate()
+        val n = 8
+        val bm = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, n, n)
+        d.draw(Canvas(bm))
+        var r = 0; var g = 0; var b = 0; var c = 0
+        for (x in 0 until n) for (y in 0 until n) {
+            val px = bm.getPixel(x, y)
+            if (Color.alpha(px) > 128) { r += Color.red(px); g += Color.green(px); b += Color.blue(px); c++ }
         }
+        if (c == 0) 0xFF2A2A2A.toInt() else Color.rgb(r / c, g / c, b / c)
+    } catch (e: Exception) {
+        0xFF2A2A2A.toInt()
+    }
+
+    private fun place(t: Float) {
+        val c = card ?: return
+        val ic = cardIcon ?: return
+        val lp = c.layoutParams as FrameLayout.LayoutParams
+        lp.leftMargin = (rIcon[0] * (1 - t)).toInt()
+        lp.topMargin = (rIcon[1] * (1 - t)).toInt()
+        lp.width = (rIcon[2] + (frame.width - rIcon[2]) * t).toInt()
+        lp.height = (rIcon[3] + (frame.height - rIcon[3]) * t).toInt()
+        c.layoutParams = lp
+        (c.background as GradientDrawable).cornerRadius = rIcon[2] * .22f * (1 - t)
+        val sz = (52.dp() + 40.dp() * t).toInt()
+        val il = ic.layoutParams
+        il.width = sz
+        il.height = sz
+        ic.layoutParams = il
+        c.alpha = (t / .3f).coerceAtMost(1f)
+    }
+
+    private fun go(from: Float, to: Float, ms: Long, delay: Long, ip: android.animation.TimeInterpolator, end: () -> Unit) {
+        cardAnim?.cancel()
+        cardAnim = ValueAnimator.ofFloat(from, to).apply {
+            duration = ms
+            startDelay = delay
+            interpolator = ip
+            addUpdateListener { place(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                var off = false
+                override fun onAnimationCancel(a: Animator) { off = true }
+                override fun onAnimationEnd(a: Animator) { if (!off) end() }
+            })
+            start()
+        }
+    }
+
+    private fun expand(a: App, src: View) {
+        removeCard()
+        val loc = IntArray(2)
+        src.getLocationInWindow(loc)
+        rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height
+        val ic = ImageView(this).apply { setImageDrawable(a.icon) }
+        val c = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(avg(a)) }
+            addView(ic, FrameLayout.LayoutParams(52.dp(), 52.dp(), Gravity.CENTER))
+            alpha = 0f
+        }
+        frame.addView(c, FrameLayout.LayoutParams(src.width, src.height).apply {
+            leftMargin = loc[0]; topMargin = loc[1]
+        })
+        card = c
+        cardIcon = ic
+        cardTime = SystemClock.uptimeMillis()
+        go(0f, 1f, 260, 0, DecelerateInterpolator(1.6f)) {}
+    }
+
+    private fun collapse(delay: Long) {
+        if (card == null) return
+        cardAnim?.cancel()
+        place(1f)
+        go(1f, 0f, 300, delay, AccelerateDecelerateInterpolator()) { removeCard() }
+    }
+
+    private fun removeCard() {
+        cardAnim?.cancel()
+        card?.let { frame.removeView(it) }
+        card = null
+        cardIcon = null
     }
 
     private fun info(a: App) = try {
