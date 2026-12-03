@@ -158,8 +158,7 @@ class Main : Activity() {
                 Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
             }, l)
             addView(btn(3, "Настройки") {
-                try { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                catch (e: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (e: Exception) {} }
+                startActivity(Intent(context, Cfg::class.java))
             }, l)
         }
 
