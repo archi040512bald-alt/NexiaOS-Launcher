@@ -1,0 +1,360 @@
+package x
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Bundle
+import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Suppress("DEPRECATION")
+class Cfg : Activity() {
+
+    private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
+
+    private val items = ArrayList<Triple<View, String, View>>()   // строка, заголовок, карточка
+    private val cards = ArrayList<LinearLayout>()
+
+    // ---------- иконки ----------
+
+    inner class Ico(val k: Int) : View(this@Cfg) {
+        private val f = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val s = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.WHITE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        private val g = arrayOf(
+            0xFF5B7BFF to 0xFF9B5CF6, 0xFF9D5CF0 to 0xFF6C47E0, 0xFFFF7A45 to 0xFF1FC8D8,
+            0xFFF9C740 to 0xFF4C86F7, 0xFF34C76F to 0xFF1FAE5A, 0xFF4A86FF to 0xFF2F5FEA,
+            0xFFFF8F3D to 0xFF7B5CE0, 0xFF3D8BFF to 0xFF2F5CF0, 0xFFA3AAC8 to 0xFF7F87AE
+        )
+
+        private fun gear(): Path {
+            val p = Path()
+            for (t in 0 until 8) {
+                for ((d, r) in listOf(-13f to 7.3f, -8f to 9.6f, 8f to 9.6f, 13f to 7.3f)) {
+                    val a = Math.toRadians((t * 45 + d).toDouble())
+                    val x = 12f + r * cos(a).toFloat()
+                    val y = 12f + r * sin(a).toFloat()
+                    if (t == 0 && d == -13f) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+            }
+            p.close()
+            return p
+        }
+
+        private fun arrow(c: Canvas, ang: Float, r: Float) {
+            val a = Math.toRadians(ang.toDouble())
+            val px = 12f + r * cos(a).toFloat()
+            val py = 12f + r * sin(a).toFloat()
+            val nx = cos(a).toFloat()
+            val ny = sin(a).toFloat()
+            val p = Path()
+            p.moveTo(px - ny * 2f, py + nx * 2f)
+            p.lineTo(px + nx * 1.6f, py + ny * 1.6f)
+            p.lineTo(px - nx * 1.6f, py - ny * 1.6f)
+            p.close()
+            c.drawPath(p, f)
+        }
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            f.style = Paint.Style.FILL
+            f.shader = LinearGradient(0f, 0f, w, w, g[k].first.toInt(), g[k].second.toInt(), Shader.TileMode.CLAMP)
+            c.drawRoundRect(0f, 0f, w, w, w * .27f, w * .27f, f)
+            f.shader = null
+            f.color = Color.WHITE
+            c.save()
+            c.scale(w / 24f, w / 24f)
+            s.strokeWidth = 1.6f
+            when (k) {
+                0 -> { // кисть
+                    c.save()
+                    c.rotate(45f, 12f, 12f)
+                    c.drawRoundRect(10.5f, 11.5f, 13.5f, 21f, 1.5f, 1.5f, f)
+                    c.drawPath(Path().apply {
+                        moveTo(8.7f, 11.4f); lineTo(8.7f, 6.5f); quadTo(12f, 1.5f, 15.3f, 6.5f)
+                        lineTo(15.3f, 11.4f); close()
+                    }, f)
+                    c.restore()
+                }
+                1 -> { // меню приложений и док
+                    f.color = 0x40FFFFFF
+                    c.drawRoundRect(3.5f, 4f, 20.5f, 20f, 3.5f, 3.5f, f)
+                    f.color = Color.WHITE
+                    for (r in 0..1) for (q in 0..2) c.drawCircle(8f + q * 4f, 9f + r * 4f, 1.25f, f)
+                    c.drawRoundRect(7f, 16.2f, 17f, 17.8f, .8f, .8f, f)
+                }
+                2 -> { // анимации
+                    s.strokeWidth = 2.6f
+                    val t = Path().apply { moveTo(10.5f, 6.5f); lineTo(19.5f, 12f); lineTo(10.5f, 17.5f); close() }
+                    c.drawPath(t, f)
+                    c.drawPath(t, s)
+                    s.strokeWidth = 1.6f
+                    c.drawLine(3.5f, 9.5f, 7f, 9.5f, s)
+                    c.drawLine(3f, 12f, 6.5f, 12f, s)
+                    c.drawLine(3.5f, 14.5f, 7f, 14.5f, s)
+                }
+                3 -> { // умные функции и виджеты
+                    c.drawRoundRect(4f, 4f, 11f, 11f, 2f, 2f, f)
+                    c.drawRoundRect(4f, 13f, 11f, 20f, 2f, 2f, f)
+                    c.drawRoundRect(13f, 13f, 20f, 20f, 2f, 2f, f)
+                    c.drawPath(Path().apply {
+                        moveTo(16.5f, 3.2f); quadTo(16.9f, 7.1f, 20.8f, 7.5f); quadTo(16.9f, 7.9f, 16.5f, 11.8f)
+                        quadTo(16.1f, 7.9f, 12.2f, 7.5f); quadTo(16.1f, 7.1f, 16.5f, 3.2f); close()
+                    }, f)
+                }
+                4 -> { // щит
+                    c.drawPath(Path().apply {
+                        moveTo(12f, 3f); lineTo(19.5f, 6f); lineTo(19.5f, 12f)
+                        quadTo(19.5f, 18f, 12f, 21.2f); quadTo(4.5f, 18f, 4.5f, 12f); lineTo(4.5f, 6f); close()
+                    }, f)
+                    s.color = 0xFF22B05F.toInt()
+                    s.strokeWidth = 2f
+                    c.drawPath(Path().apply { moveTo(8.5f, 12.2f); lineTo(11f, 14.7f); lineTo(15.8f, 9.5f) }, s)
+                    s.color = Color.WHITE
+                }
+                5 -> { // система и резервное копирование
+                    c.drawPath(gear(), f)
+                    f.color = 0xFF3A70F0.toInt()
+                    c.drawCircle(12f, 12f, 5.4f, f)
+                    f.color = Color.WHITE
+                    s.strokeWidth = 1.5f
+                    val o = RectF(9f, 9f, 15f, 15f)
+                    c.drawArc(o, 200f, 130f, false, s)
+                    c.drawArc(o, 20f, 130f, false, s)
+                    arrow(c, 330f, 3f)
+                    arrow(c, 150f, 3f)
+                }
+                6 -> { // о лаунчере
+                    val h = Path().apply {
+                        moveTo(3.8f, 11.5f); lineTo(12f, 4.2f); lineTo(20.2f, 11.5f); lineTo(18.4f, 11.5f)
+                        lineTo(18.4f, 19f); lineTo(5.6f, 19f); lineTo(5.6f, 11.5f); close()
+                    }
+                    s.strokeWidth = 1.6f
+                    c.drawPath(h, f)
+                    c.drawPath(h, s)
+                    f.color = 0xFF8A5BDC.toInt()
+                    c.drawCircle(12f, 10.4f, 1.15f, f)
+                    c.drawRoundRect(11.1f, 12.4f, 12.9f, 16.8f, .7f, .7f, f)
+                }
+                7 -> { // язык
+                    s.strokeWidth = 1.5f
+                    c.drawCircle(11f, 11f, 7.2f, s)
+                    c.drawOval(RectF(7.6f, 3.8f, 14.4f, 18.2f), s)
+                    c.drawLine(3.8f, 11f, 18.2f, 11f, s)
+                    f.color = 0xFF2F66F2.toInt()
+                    c.drawCircle(17.2f, 17.2f, 4.7f, f)
+                    tp.textSize = 7.6f
+                    c.drawText("A", 17.2f, 19.9f, tp)
+                }
+                else -> { // о телефоне
+                    f.alpha = 235
+                    c.drawRoundRect(7f, 3.5f, 17f, 20.5f, 2.4f, 2.4f, f)
+                    s.color = 0xFF7B84AA.toInt()
+                    s.strokeWidth = 1.5f
+                    c.drawLine(10.3f, 17.8f, 13.7f, 17.8f, s)
+                    s.color = Color.WHITE
+                }
+            }
+            c.restore()
+        }
+    }
+
+    inner class Chev : View(this@Cfg) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0xFF8E8E93.toInt()
+            strokeWidth = 1.8f * resources.displayMetrics.density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            c.drawPath(Path().apply {
+                moveTo(w * .2f, h * .12f); lineTo(w * .8f, h * .5f); lineTo(w * .2f, h * .88f)
+            }, p)
+        }
+    }
+
+    inner class Lens : View(this@Cfg) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = 0xFF8E8E93.toInt()
+            strokeWidth = 2f * resources.displayMetrics.density
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            c.drawCircle(w * .44f, w * .44f, w * .3f, p)
+            c.drawLine(w * .66f, w * .66f, w * .88f, w * .88f, p)
+        }
+    }
+
+    // ---------- действия ----------
+
+    private fun soon() = Toast.makeText(this, "Скоро", Toast.LENGTH_SHORT).show()
+
+    private fun sys(a: String) {
+        try {
+            startActivity(Intent(a))
+        } catch (e: Exception) {
+            try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (e2: Exception) {}
+        }
+    }
+
+    private fun about() {
+        val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("О лаунчере")
+            .setMessage("Лаунчер L\nВерсия $v")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    // ---------- интерфейс ----------
+
+    private fun row(k: Int, title: String, f: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = 74.dp()
+        setPadding(18.dp(), 10.dp(), 17.dp(), 10.dp())
+        addView(Ico(k), LinearLayout.LayoutParams(32.dp(), 32.dp()))
+        addView(TextView(context).apply {
+            text = title
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            setPadding(19.dp(), 0, 12.dp(), 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(Chev(), LinearLayout.LayoutParams(11.dp(), 18.dp()))
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), ColorDrawable(0x1AFFFFFF))
+            addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+        }
+        setOnClickListener { f() }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14.dp(), 0, 14.dp(), 24.dp())
+        }
+
+        col.addView(TextView(this).apply {
+            text = "Настройки"
+            textSize = 36f
+            setTextColor(Color.WHITE)
+            setPadding(17.dp(), 12.dp(), 0, 14.dp())
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        // поиск
+        val et = EditText(this).apply {
+            hint = "Поиск настроек"
+            setHintTextColor(0xFF8A8A8E.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 18f
+            background = null
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setPadding(0, 0, 16.dp(), 0)
+        }
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(20.dp(), 0, 0, 0)
+            background = GradientDrawable().apply { setColor(0xFF1F1F21.toInt()); cornerRadius = 25.dp().toFloat() }
+            addView(Lens(), LinearLayout.LayoutParams(22.dp(), 22.dp()))
+            addView(et, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = 12.dp() })
+        }, LinearLayout.LayoutParams(-1, 50.dp()).apply { bottomMargin = 22.dp() })
+
+        val titles = listOf(
+            "Внешний вид и персонализация", "Меню приложений и Док-бар", "Анимации", "Умные функции и виджеты",
+            "Конфиденциальность и безопасность", "Система и резервное копирование",
+            "О лаунчере", "Язык", "О телефоне"
+        )
+        val acts = listOf<() -> Unit>(
+            { soon() }, { soon() }, { soon() }, { soon() },
+            { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
+            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) }
+        )
+        val groups = listOf(0..3, 4..5, 6..8)
+
+        groups.forEachIndexed { gi, rng ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply { setColor(0xFF1F1F21.toInt()); cornerRadius = 28.dp().toFloat() }
+                clipToOutline = true
+            }
+            for (i in rng) {
+                val r = row(i, titles[i], acts[i])
+                card.addView(r, LinearLayout.LayoutParams(-1, -2))
+                items.add(Triple(r, titles[i], card))
+            }
+            cards.add(card)
+            col.addView(card, LinearLayout.LayoutParams(-1, -2).apply { if (gi > 0) topMargin = 14.dp() })
+        }
+
+        et.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString()?.trim().orEmpty()
+                for ((v, t, _) in items) v.visibility = if (q.isEmpty() || t.contains(q, true)) View.VISIBLE else View.GONE
+                for (c in cards) {
+                    var any = false
+                    for (i in 0 until c.childCount) if (c.getChildAt(i).visibility == View.VISIBLE) any = true
+                    c.visibility = if (any) View.VISIBLE else View.GONE
+                }
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+
+        setContentView(ScrollView(this).apply {
+            addView(col)
+            setBackgroundColor(Color.BLACK)
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+            setOnApplyWindowInsetsListener { v, i ->
+                v.setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom)
+                i
+            }
+        })
+    }
+}
