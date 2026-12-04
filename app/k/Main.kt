@@ -374,7 +374,7 @@ class Main : Activity() {
 
     // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
     // (параметры сняты по кадрам видео-макета: старт ~35% x 41% экрана, наклон -17°,
-    //  рост ~0,85 с с замедлением, цвет от светло-синего к #1B3DAD)
+    //  рост с замедлением; ускорено до 0,45 с; цвет чёрный, как экран настроек)
 
     private fun placeBlob(p: Float) {
         val v = blob ?: return
@@ -397,7 +397,7 @@ class Main : Activity() {
         v.layoutParams = lp
         (v.background as GradientDrawable).apply {
             cornerRadius = w0 / 2 * q
-            setColor(ArgbEvaluator().evaluate(p.pow(.6f), 0xFF7890D2.toInt(), 0xFF1B3DAD.toInt()) as Int)
+            setColor(Color.BLACK)
         }
         v.rotation = -17f * q.pow(1.2f)
         v.alpha = (p / .3f).coerceAtMost(1f)
@@ -429,13 +429,13 @@ class Main : Activity() {
         bx = loc[0] + src.width / 2f
         by = loc[1] + src.height / 2f
         val v = View(this).apply {
-            background = GradientDrawable().apply { setColor(0xFF7890D2.toInt()) }
+            background = GradientDrawable().apply { setColor(Color.BLACK) }
             alpha = 0f
         }
         frame.addView(v, FrameLayout.LayoutParams(1, 1))
         blob = v
         blobTime = SystemClock.uptimeMillis()
-        animBlob(true, 850, 0) {}
+        animBlob(true, 450, 0) {}
         frame.postDelayed({
             try {
                 startActivity(
@@ -445,14 +445,14 @@ class Main : Activity() {
             } catch (e: Exception) {
                 collapseBlob(0)
             }
-        }, 520)
+        }, 270)
     }
 
     private fun collapseBlob(delay: Long) {
         if (blob == null) return
         blobAnim?.cancel()
         placeBlob(1f)
-        animBlob(false, 460, delay) { removeBlob() }
+        animBlob(false, 300, delay) { removeBlob() }
     }
 
     private fun removeBlob() {
