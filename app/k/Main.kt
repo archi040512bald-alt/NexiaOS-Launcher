@@ -68,6 +68,7 @@ class Main : Activity() {
     private var blobTime = 0L
     private var bx = 0f
     private var by = 0f
+    private var rad = 1f
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -80,6 +81,11 @@ class Main : Activity() {
     }
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
+
+    // настройки анимаций (экран «Анимации»)
+    private fun ap() = sp.getInt("ap", 150)                  // пауза перед запуском, мс
+    private fun ar() = sp.getInt("ar", 100) / 100f           // множитель скругления
+    private fun ms(v: Long) = (v / (sp.getInt("as", 100) / 100f)).toLong()   // скорость
 
     // ---------- щипок ----------
 
@@ -290,7 +296,7 @@ class Main : Activity() {
             } catch (e: Exception) {
                 collapse(0)
             }
-        }, 130)
+        }, ap().toLong())
     }
 
     // ---------- карточка: иконка -> экран -> иконка ----------
@@ -320,7 +326,7 @@ class Main : Activity() {
         lp.width = (rIcon[2] + (frame.width - rIcon[2]) * t).toInt()
         lp.height = (rIcon[3] + (frame.height - rIcon[3]) * t).toInt()
         c.layoutParams = lp
-        (c.background as GradientDrawable).cornerRadius = rIcon[2] * .22f * (1 - t)
+        (c.background as GradientDrawable).cornerRadius = rIcon[2] * .22f * rad * (1 - t)
         val sz = (52.dp() + 40.dp() * t).toInt()
         val il = ic.layoutParams
         il.width = sz
@@ -347,6 +353,7 @@ class Main : Activity() {
 
     private fun expand(a: App, src: View) {
         removeCard()
+        rad = ar()
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height
@@ -362,14 +369,14 @@ class Main : Activity() {
         card = c
         cardIcon = ic
         cardTime = SystemClock.uptimeMillis()
-        go(0f, 1f, 260, 0, DecelerateInterpolator(1.6f)) {}
+        go(0f, 1f, ms(260), 0, DecelerateInterpolator(1.6f)) {}
     }
 
     private fun collapse(delay: Long) {
         if (card == null) return
         cardAnim?.cancel()
         place(1f)
-        go(1f, 0f, 300, delay, AccelerateDecelerateInterpolator()) { removeCard() }
+        go(1f, 0f, ms(300), delay, AccelerateDecelerateInterpolator()) { removeCard() }
     }
 
     // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
@@ -396,7 +403,7 @@ class Main : Activity() {
         lp.height = (b - t).toInt()
         v.layoutParams = lp
         (v.background as GradientDrawable).apply {
-            cornerRadius = w0 / 2 * q
+            cornerRadius = w0 / 2 * rad * q
             setColor(Color.BLACK)
         }
         v.rotation = -17f * q.pow(1.2f)
@@ -424,6 +431,7 @@ class Main : Activity() {
 
     private fun openCfg(src: View) {
         if (blob != null) return
+        rad = ar()
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         bx = loc[0] + src.width / 2f
@@ -435,7 +443,7 @@ class Main : Activity() {
         frame.addView(v, FrameLayout.LayoutParams(1, 1))
         blob = v
         blobTime = SystemClock.uptimeMillis()
-        animBlob(true, 450, 0) {}
+        animBlob(true, ms(450), 0) {}
         frame.postDelayed({
             try {
                 startActivity(
@@ -445,14 +453,14 @@ class Main : Activity() {
             } catch (e: Exception) {
                 collapseBlob(0)
             }
-        }, 270)
+        }, ap() + 120L)
     }
 
     private fun collapseBlob(delay: Long) {
         if (blob == null) return
         blobAnim?.cancel()
         placeBlob(1f)
-        animBlob(false, 300, delay) { removeBlob() }
+        animBlob(false, ms(300), delay) { removeBlob() }
     }
 
     private fun removeBlob() {
