@@ -469,7 +469,7 @@ class Cfg : Activity() {
         val acts = listOf<() -> Unit>(
             { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { startActivity(Intent(this, Sec::class.java)) }, { startActivity(Intent(this, Bak::class.java)) },
-            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) },
+            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { startActivity(Intent(this, Pho::class.java)) },
             { startActivity(Intent(this, Icn::class.java)) }
         )
         val groups = listOf(listOf(0, 1, 9, 2, 3), listOf(4, 5), listOf(6, 7, 8))
