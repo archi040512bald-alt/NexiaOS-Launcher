@@ -39,6 +39,10 @@ import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import java.util.concurrent.Executors
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
+import android.view.animation.PathInterpolator
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -205,7 +209,6 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
-        Lks.sync(this)
         if (Tr.want(this) != built) { Tr.reload(this); recreate(); return }
         // список скрытых приложений мог измениться («Безопасность и конфиденциальность»)
         if (!edit) {
@@ -348,7 +351,9 @@ class Main : Activity() {
         lp.width = (rIcon[2] + (frame.width - rIcon[2]) * t).toInt()
         lp.height = (rIcon[3] + (frame.height - rIcon[3]) * t).toInt()
         c.layoutParams = lp
-        (c.background as GradientDrawable).cornerRadius = rIcon[2] * .22f * rad * (1 - t)
+        (c.background as GradientDrawable).cornerRadius =
+            (rIcon[2] * .22f * (1 - t) + 44.dp() * t) * rad
+        homeFx(t)
         val sz = (rIcon[2] + 40.dp() * t).toInt()
         val il = ic.layoutParams
         il.width = sz
@@ -356,6 +361,26 @@ class Main : Activity() {
         ic.layoutParams = il
         c.alpha = (t / .3f).coerceAtMost(1f)
     }
+
+    // как в iOS: рабочий стол уменьшается и размывается, пока окно растёт
+    private var fxBlur = -1
+    private fun homeFx(t: Float) {
+        root.scaleX = 1f - .08f * t
+        root.scaleY = 1f - .08f * t
+        root.alpha = 1f - .45f * t
+        if (Build.VERSION.SDK_INT >= 31) {
+            val b = (t * 14).toInt()
+            if (b != fxBlur) {
+                fxBlur = b
+                root.setRenderEffect(
+                    if (b == 0) null
+                    else RenderEffect.createBlurEffect(b.toFloat(), b.toFloat(), Shader.TileMode.CLAMP)
+                )
+            }
+        }
+    }
+
+    private val iosEase = PathInterpolator(.32f, .72f, 0f, 1f)
 
     private fun go(from: Float, to: Float, ms: Long, delay: Long, ip: android.animation.TimeInterpolator, end: () -> Unit) {
         cardAnim?.cancel()
@@ -391,14 +416,14 @@ class Main : Activity() {
         card = c
         cardIcon = ic
         cardTime = SystemClock.uptimeMillis()
-        go(0f, 1f, ms(260), 0, DecelerateInterpolator(1.6f)) {}
+        go(0f, 1f, ms(520), 0, iosEase) {}
     }
 
     private fun collapse(delay: Long) {
         if (card == null) return
         cardAnim?.cancel()
         place(1f)
-        go(1f, 0f, ms(300), delay, AccelerateDecelerateInterpolator()) { removeCard() }
+        go(1f, 0f, ms(460), delay, iosEase) { removeCard() }
     }
 
     // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
@@ -496,6 +521,7 @@ class Main : Activity() {
         card?.let { frame.removeView(it) }
         card = null
         cardIcon = null
+        homeFx(0f)
     }
 
     private fun info(a: App) = try {
