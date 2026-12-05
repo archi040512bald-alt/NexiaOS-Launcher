@@ -1,5 +1,7 @@
 package x
 
+import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.res.Resources
@@ -13,6 +15,7 @@ import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.provider.MediaStore
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
@@ -99,6 +102,26 @@ object Ik {
         val id = p.res.getIdentifier(name, "drawable", p.pkg)
         if (id == 0) return null
         return try { p.res.getDrawable(id, null) } catch (e: Exception) { null }
+    }
+
+    /** Пакеты приложений дока (4 слота, пустой слот = ""). */
+    fun dock(sp: SharedPreferences, pm: PackageManager): List<String> {
+        val raw = sp.getString("dk", null)
+        if (raw != null) {
+            val l = raw.split(",").toMutableList()
+            while (l.size < 4) l.add("")
+            return l.take(4)
+        }
+        val ints = listOf(
+            Intent(Intent.ACTION_DIAL),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER),
+            Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        )
+        return ints.map {
+            pm.queryIntentActivities(it, PackageManager.MATCH_DEFAULT_ONLY)
+                .firstOrNull()?.activityInfo?.packageName ?: ""
+        }
     }
 
     /** Готовая иконка: из набора, либо с выбранной формой, либо системная. */
