@@ -533,6 +533,7 @@ class Main : Activity() {
         val ix = rIcon[0] + rIcon[2] / 2f
         val iy = rIcon[1] + rIcon[3] / 2f
         val cx: Float; val cy: Float; val w: Float; val h: Float; val g: Float
+        var bgA = 1f
         if (u < .22f) {
             val e = 1f - (1f - u / .22f).pow(3)
             cx = fw / 2 + (sx - fw / 2) * e; cy = fh / 2 + (sy - fh / 2) * e
@@ -545,8 +546,11 @@ class Main : Activity() {
             val p1y = sy + (iy - sy) * .55f
             cx = q * q * sx + 2 * q * e * p1x + e * e * ix
             cy = q * q * sy + 2 * q * e * p1y + e * e * iy
-            w = sw + (rIcon[2] - sw) * e; h = sh + (rIcon[3] - sh) * e
-            g = .3f + .7f * e
+            // размер доходит до иконки раньше, чем окно «приземлится» (хвост кривой длинный)
+            val z = (e / .8f).coerceAtMost(1f)
+            w = sw + (rIcon[2] - sw) * z; h = sh + (rIcon[3] - sh) * z
+            g = .3f + .7f * z
+            bgA = ((.75f - z) / .4f).coerceIn(0f, 1f)   // фон полностью растворяется до подлёта
         }
         clipR.set((cx - w / 2).toInt(), (cy - h / 2).toInt(), (cx + w / 2).toInt(), (cy + h / 2).toInt())
         clipRad = ((44.dp() * (1 - g)) + rIcon[2] * .22f * g) * rad
@@ -556,7 +560,7 @@ class Main : Activity() {
         ic.scaleY = sc
         ic.translationX = cx - rIcon[2] / 2f
         ic.translationY = cy - rIcon[3] / 2f
-        c.background.alpha = ((((1 - g) / .25f).coerceAtMost(1f)) * 255).toInt()
+        c.background.alpha = (bgA * 255).toInt()
         homeFx(1 - g)
     }
 
