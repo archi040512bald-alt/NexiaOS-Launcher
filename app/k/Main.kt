@@ -45,6 +45,9 @@ import android.graphics.Rect
 import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
 import android.view.animation.LinearInterpolator
+import android.view.PixelCopy
+import android.os.Handler
+import android.os.Looper
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -90,7 +93,7 @@ class Main : Activity() {
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
     // настройки анимаций (экран «Анимации»)
-    private fun ap() = sp.getInt("ap", 150)                  // пауза перед запуском, мс
+    private fun ap() = sp.getInt("ap", 60)                  // пауза перед запуском, мс
     private fun ar() = sp.getInt("ar", 100) / 100f           // множитель скругления
     private fun ms(v: Long) = (v / (sp.getInt("as", 100) / 100f)).toLong()   // скорость
 
@@ -344,7 +347,7 @@ class Main : Activity() {
             }
         }
         pend = r
-        frame.postDelayed(r, ms(300) + ap().toLong())
+        frame.postDelayed(r, ms(230) + ap().toLong())
     }
 
     private var pend: Runnable? = null
@@ -419,20 +422,24 @@ class Main : Activity() {
         blurV?.let { it.scaleX = sc; it.scaleY = sc; it.alpha = t }
     }
 
+    // снимок окна делает GPU асинхронно (PixelCopy): касание не подвисает.
+    // иконка на снимке — после уменьшения в 14 раз это лишь едва заметное пятно.
     private fun snapshot() {
         try {
-            val big = Bitmap.createBitmap(frame.width / 4, frame.height / 4, Bitmap.Config.ARGB_8888)
-            root.draw(Canvas(big).apply { scale(.25f, .25f) })
-            val small = Bitmap.createScaledBitmap(big, frame.width / 14, frame.height / 14, true)
-            big.recycle()
-            val v = ImageView(this).apply {
-                setImageBitmap(small)
-                scaleType = ImageView.ScaleType.FIT_XY
-                setColorFilter(0xFF9A9A9A.toInt(), PorterDuff.Mode.MULTIPLY)
-                alpha = 0f
-            }
-            frame.addView(v, FrameLayout.LayoutParams(-1, -1))
-            blurV = v
+            val bm = Bitmap.createBitmap(frame.width / 6, frame.height / 6, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(window, bm, { r ->
+                if (r != PixelCopy.SUCCESS || card == null) return@request
+                val small = Bitmap.createScaledBitmap(bm, frame.width / 14, frame.height / 14, true)
+                val v = ImageView(this).apply {
+                    setImageBitmap(small)
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    setColorFilter(0xFF9A9A9A.toInt(), PorterDuff.Mode.MULTIPLY)
+                    alpha = 0f
+                }
+                frame.addView(v, maxOf(frame.indexOfChild(card), 0), FrameLayout.LayoutParams(-1, -1))
+                blurV = v
+                homeFx(curT)
+            }, Handler(Looper.getMainLooper()))
         } catch (e: Throwable) { blurV = null }
     }
 
@@ -477,7 +484,8 @@ class Main : Activity() {
         card = c
         cardIcon = ic
         cardTime = SystemClock.uptimeMillis()
-        go(0f, 1f, ms(520), 0, iosEase) {}
+        place(0f)
+        go(0f, 1f, ms(440), 0, iosEase) {}
     }
 
     private fun collapse(delay: Long, fly: Boolean = false) {
