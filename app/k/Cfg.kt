@@ -56,7 +56,8 @@ class Cfg : Activity() {
         private val g = arrayOf(
             0xFF5B7BFF to 0xFF9B5CF6, 0xFF9D5CF0 to 0xFF6C47E0, 0xFFFF7A45 to 0xFF1FC8D8,
             0xFFF9C740 to 0xFF4C86F7, 0xFF34C76F to 0xFF1FAE5A, 0xFF4A86FF to 0xFF2F5FEA,
-            0xFFFF8F3D to 0xFF7B5CE0, 0xFF3D8BFF to 0xFF2F5CF0, 0xFFA3AAC8 to 0xFF7F87AE
+            0xFFFF8F3D to 0xFF7B5CE0, 0xFF3D8BFF to 0xFF2F5CF0, 0xFFA3AAC8 to 0xFF7F87AE,
+            0xFFFF6FA5 to 0xFF8B5CF0
         )
 
         private fun gear(): Path {
@@ -177,6 +178,19 @@ class Cfg : Activity() {
                     c.drawCircle(17.2f, 17.2f, 4.7f, f)
                     tp.textSize = 7.6f
                     c.drawText("A", 17.2f, 19.9f, tp)
+                }
+                9 -> { // иконки: плитки разной формы
+                    c.drawRoundRect(3.6f, 3.6f, 11.2f, 11.2f, 2.7f, 2.7f, f)
+                    c.drawRoundRect(12.8f, 12.8f, 20.4f, 20.4f, 2.7f, 2.7f, f)
+                    f.color = 0xCCFFFFFF.toInt()
+                    c.drawCircle(16.6f, 7.4f, 3.8f, f)
+                    c.drawCircle(7.4f, 16.6f, 3.8f, f)
+                    f.color = 0xFFC24FC0.toInt()
+                    c.drawPath(Path().apply {
+                        moveTo(16.6f, 14.3f); quadTo(16.8f, 16.4f, 18.9f, 16.6f)
+                        quadTo(16.8f, 16.8f, 16.6f, 18.9f); quadTo(16.4f, 16.8f, 14.3f, 16.6f)
+                        quadTo(16.4f, 16.4f, 16.6f, 14.3f); close()
+                    }, f)
                 }
                 else -> { // о телефоне
                     f.alpha = 235
@@ -312,14 +326,15 @@ class Cfg : Activity() {
         val titles = listOf(
             "Внешний вид и персонализация", "Меню приложений и Док-бар", "Анимации", "Умные функции и виджеты",
             "Конфиденциальность и безопасность", "Система и резервное копирование",
-            "О лаунчере", "Язык", "О телефоне"
+            "О лаунчере", "Язык", "О телефоне", "Иконки"
         )
         val acts = listOf<() -> Unit>(
             { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
-            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) }
+            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) },
+            { startActivity(Intent(this, Icn::class.java)) }
         )
-        val groups = listOf(0..3, 4..5, 6..8)
+        val groups = listOf(listOf(0, 1, 9, 2, 3), listOf(4, 5), listOf(6, 7, 8))
 
         groups.forEachIndexed { gi, rng ->
             val card = LinearLayout(this).apply {
