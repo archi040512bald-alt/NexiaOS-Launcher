@@ -63,6 +63,13 @@ class Ani : Activity() {
         cornerRadius = 28.dp().toFloat()
     }
 
+    private val lv = L.ver
+
+    override fun onResume() {
+        super.onResume()
+        if (lv != L.ver) recreate()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -75,7 +82,7 @@ class Ani : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "Анимации"
+            text = L.t("Анимации")
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 14.dp())
@@ -85,13 +92,13 @@ class Ani : Activity() {
             orientation = LinearLayout.VERTICAL
             background = cardBg()
             clipToOutline = true
-            addView(slider("Пауза перед запуском", "ap", 0, 500, 150, 10) { "$it мс" })
-            addView(slider("Скругление углов", "ar", 0, 200, 100, 10) { "$it%" })
-            addView(slider("Скорость анимации", "as", 50, 200, 100, 5) { "$it%" })
+            addView(slider(L.t("Пауза перед запуском"), "ap", 0, 500, 150, 10) { "$it ${L.t("мс")}" })
+            addView(slider(L.t("Скругление углов"), "ar", 0, 200, 100, 10) { "$it%" })
+            addView(slider(L.t("Скорость анимации"), "as", 50, 200, 100, 5) { "$it%" })
         }, LinearLayout.LayoutParams(-1, -2))
 
         col.addView(TextView(this).apply {
-            text = "Сбросить по умолчанию"
+            text = L.t("Сбросить по умолчанию")
             textSize = 18f
             setTextColor(0xFF4A86FF.toInt())
             gravity = Gravity.CENTER
