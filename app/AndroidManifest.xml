@@ -71,5 +71,11 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/D" />
+
+        <activity
+            android:name="x.Lng"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
     </application>
 </manifest>
