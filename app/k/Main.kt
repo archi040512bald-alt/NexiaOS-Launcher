@@ -39,9 +39,10 @@ import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import java.util.concurrent.Executors
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
+import android.graphics.Outline
+import android.graphics.PorterDuff
+import android.graphics.Rect
+import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
@@ -342,42 +343,57 @@ class Main : Activity() {
         0xFF2A2A2A.toInt()
     }
 
+    private val clipR = Rect()
+    private var clipRad = 0f
+    private var blurV: ImageView? = null
+
+    // карточка всегда во весь экран; растёт только вырез (outline) и масштаб иконки —
+    // никаких layout-проходов на каждый кадр
     private fun place(t: Float) {
         val c = card ?: return
         val ic = cardIcon ?: return
-        val lp = c.layoutParams as FrameLayout.LayoutParams
-        lp.leftMargin = (rIcon[0] * (1 - t)).toInt()
-        lp.topMargin = (rIcon[1] * (1 - t)).toInt()
-        lp.width = (rIcon[2] + (frame.width - rIcon[2]) * t).toInt()
-        lp.height = (rIcon[3] + (frame.height - rIcon[3]) * t).toInt()
-        c.layoutParams = lp
-        (c.background as GradientDrawable).cornerRadius =
-            (rIcon[2] * .22f * (1 - t) + 44.dp() * t) * rad
-        homeFx(t)
-        val sz = (rIcon[2] + 40.dp() * t).toInt()
-        val il = ic.layoutParams
-        il.width = sz
-        il.height = sz
-        ic.layoutParams = il
+        val fw = frame.width.toFloat()
+        val fh = frame.height.toFloat()
+        val w = rIcon[2] + (fw - rIcon[2]) * t
+        val h = rIcon[3] + (fh - rIcon[3]) * t
+        val l = rIcon[0] * (1 - t)
+        val tp = rIcon[1] * (1 - t)
+        clipR.set(l.toInt(), tp.toInt(), (l + w).toInt(), (tp + h).toInt())
+        clipRad = (rIcon[2] * .22f * (1 - t) + 44.dp() * t) * rad
+        c.invalidateOutline()
+        val sc = (rIcon[2] + 40.dp() * t) / rIcon[2]
+        ic.scaleX = sc
+        ic.scaleY = sc
+        ic.translationX = l + w / 2 - rIcon[2] / 2f
+        ic.translationY = tp + h / 2 - rIcon[3] / 2f
         c.alpha = (t / .3f).coerceAtMost(1f)
+        homeFx(t)
     }
 
-    // как в iOS: рабочий стол уменьшается и размывается, пока окно растёт
-    private var fxBlur = -1
+    // как в iOS: рабочий стол уменьшается и «размывается». Размытие — один раз снятый
+    // уменьшенный снимок (билинейное увеличение = мягкий блюр), на кадр меняются только alpha/scale
     private fun homeFx(t: Float) {
-        root.scaleX = 1f - .08f * t
-        root.scaleY = 1f - .08f * t
-        root.alpha = 1f - .45f * t
-        if (Build.VERSION.SDK_INT >= 31) {
-            val b = (t * 14).toInt()
-            if (b != fxBlur) {
-                fxBlur = b
-                root.setRenderEffect(
-                    if (b == 0) null
-                    else RenderEffect.createBlurEffect(b.toFloat(), b.toFloat(), Shader.TileMode.CLAMP)
-                )
+        val sc = 1f - .08f * t
+        root.scaleX = sc
+        root.scaleY = sc
+        blurV?.let { it.scaleX = sc; it.scaleY = sc; it.alpha = t }
+    }
+
+    private fun snapshot() {
+        try {
+            val big = Bitmap.createBitmap(frame.width / 4, frame.height / 4, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(big).apply { scale(.25f, .25f) })
+            val small = Bitmap.createScaledBitmap(big, frame.width / 14, frame.height / 14, true)
+            big.recycle()
+            val v = ImageView(this).apply {
+                setImageBitmap(small)
+                scaleType = ImageView.ScaleType.FIT_XY
+                setColorFilter(0xFF9A9A9A.toInt(), PorterDuff.Mode.MULTIPLY)
+                alpha = 0f
             }
-        }
+            frame.addView(v, FrameLayout.LayoutParams(-1, -1))
+            blurV = v
+        } catch (e: Throwable) { blurV = null }
     }
 
     private val iosEase = PathInterpolator(.32f, .72f, 0f, 1f)
@@ -404,15 +420,18 @@ class Main : Activity() {
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height
+        snapshot()
         val ic = ImageView(this).apply { setImageDrawable(a.icon) }
         val c = FrameLayout(this).apply {
             background = GradientDrawable().apply { setColor(avg(a)) }
-            addView(ic, FrameLayout.LayoutParams(src.width, src.height, Gravity.CENTER))
+            addView(ic, FrameLayout.LayoutParams(src.width, src.height, Gravity.TOP or Gravity.START))
             alpha = 0f
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(clipR, clipRad) }
+            }
+            clipToOutline = true
         }
-        frame.addView(c, FrameLayout.LayoutParams(src.width, src.height).apply {
-            leftMargin = loc[0]; topMargin = loc[1]
-        })
+        frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         card = c
         cardIcon = ic
         cardTime = SystemClock.uptimeMillis()
@@ -519,6 +538,8 @@ class Main : Activity() {
     private fun removeCard() {
         cardAnim?.cancel()
         card?.let { frame.removeView(it) }
+        blurV?.let { frame.removeView(it) }
+        blurV = null
         card = null
         cardIcon = null
         homeFx(0f)
