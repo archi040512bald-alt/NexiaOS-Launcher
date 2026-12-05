@@ -246,6 +246,13 @@ class Tel : Activity() {
         for (r in rows) addView(r, LinearLayout.LayoutParams(-1, -2))
     }
 
+    private val lv = L.ver
+
+    override fun onResume() {
+        super.onResume()
+        if (lv != L.ver) recreate()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -281,15 +288,15 @@ class Tel : Activity() {
 
         val gap = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() }
         col.addView(card(
-            row("Название устройства", devName, true, 52) { go(Settings.ACTION_DEVICE_INFO_SETTINGS) },
-            row("Память", stText, true, 58, Prog(stFrac)) { go(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
+            row(L.t("Название устройства"), devName, true, 52) { go(Settings.ACTION_DEVICE_INFO_SETTINGS) },
+            row(L.t("Память"), stText, true, 58, Prog(stFrac)) { go(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
-        col.addView(card(row("Версия ОС", Build.DISPLAY, false, 53, wrap = true)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
-        col.addView(card(row("Версия Android", "${Build.VERSION.RELEASE} ${Build.ID}", false, 53)),
+        col.addView(card(row(L.t("Версия ОС"), Build.DISPLAY, false, 53, wrap = true)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
+        col.addView(card(row(L.t("Версия Android"), "${Build.VERSION.RELEASE} ${Build.ID}", false, 53)),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
-        col.addView(card(row("Обновление безопасности", Build.VERSION.SECURITY_PATCH, false, 53)),
+        col.addView(card(row(L.t("Обновление безопасности"), Build.VERSION.SECURITY_PATCH, false, 53)),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
-        col.addView(card(row("Подробная информация и характеристики", "", true, 62) {
+        col.addView(card(row(L.t("Подробная информация и характеристики"), "", true, 62) {
             go(Settings.ACTION_DEVICE_INFO_SETTINGS)
         }), LinearLayout.LayoutParams(-1, -2))
 
