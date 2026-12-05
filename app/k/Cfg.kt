@@ -329,7 +329,7 @@ class Cfg : Activity() {
             "О лаунчере", "Язык", "О телефоне", "Иконки"
         )
         val acts = listOf<() -> Unit>(
-            { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
+            { soon() }, { startActivity(Intent(this, Dok::class.java)) }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
             { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             { startActivity(Intent(this, Icn::class.java)) }
