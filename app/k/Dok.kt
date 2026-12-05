@@ -115,7 +115,7 @@ class Dok : Activity() {
             .distinctBy { it.activityInfo.packageName }
             .map { Item(it.loadLabel(pm).toString(), it.activityInfo.packageName, it) }
             .sortedBy { it.label.lowercase() }
-        val items = listOf(Item("— Пусто —", "", null)) + list
+        val items = listOf(Item(L.t("— Пусто —"), "", null)) + list
         val ad = object : ArrayAdapter<Item>(this, 0, items) {
             override fun getView(pos: Int, v: View?, p: ViewGroup): View {
                 val x = items[pos]
@@ -134,9 +134,16 @@ class Dok : Activity() {
             }
         }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Слот ${slot + 1}")
+            .setTitle("${L.t("Слот")} ${slot + 1}")
             .setAdapter(ad) { _, w -> done(items[w].pkg) }
             .show()
+    }
+
+    private val lv = L.ver
+
+    override fun onResume() {
+        super.onResume()
+        if (lv != L.ver) recreate()
     }
 
     override fun onCreate(b: Bundle?) {
@@ -152,27 +159,27 @@ class Dok : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "Док-бар"
+            text = L.t("Док-бар")
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 6.dp())
         }, LinearLayout.LayoutParams(-1, -2))
 
-        col.addView(hdr("Внешний вид"))
+        col.addView(hdr(L.t("Внешний вид")))
         col.addView(card().apply {
-            addView(toggle("Показывать док-бар", "dn", true))
-            addView(slider("Подложка", "dt", 0, 100, 22, 5) { "$it%" })
+            addView(toggle(L.t("Показывать док-бар"), "dn", true))
+            addView(slider(L.t("Подложка"), "dt", 0, 100, 22, 5) { "$it%" })
         }, LinearLayout.LayoutParams(-1, -2))
 
         // --- слоты ---
-        col.addView(hdr("Приложения в доке"))
+        col.addView(hdr(L.t("Приложения в доке")))
         val slots = Ik.dock(sp, pm).toMutableList()
         val icons = ArrayList<ImageView>()
         val names = ArrayList<TextView>()
 
         fun show(i: Int) {
             val pk = slots[i]
-            var label = "Пусто"
+            var label = L.t("Пусто")
             var icon: android.graphics.drawable.Drawable? = null
             if (pk.isNotEmpty()) {
                 try {
@@ -207,7 +214,7 @@ class Dok : Activity() {
                         orientation = LinearLayout.VERTICAL
                         setPadding(16.dp(), 0, 8.dp(), 0)
                         addView(TextView(context).apply {
-                            text = "Слот ${i + 1}"
+                            text = "${L.t("Слот")} ${i + 1}"
                             textSize = 13f
                             setTextColor(0xFF8E8E93.toInt())
                         })
@@ -231,7 +238,7 @@ class Dok : Activity() {
         }, LinearLayout.LayoutParams(-1, -2))
 
         col.addView(TextView(this).apply {
-            text = "Сбросить по умолчанию"
+            text = L.t("Сбросить по умолчанию")
             textSize = 18f
             setTextColor(0xFF4A86FF.toInt())
             gravity = Gravity.CENTER
