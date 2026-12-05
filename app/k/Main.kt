@@ -70,12 +70,10 @@ class Main : Activity() {
     private var by = 0f
     private var rad = 1f
     private var iv = ""
-    private val lv = L.ver
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
     private lateinit var dots: LinearLayout
-    private lateinit var dock: LinearLayout
     private val bg = Executors.newSingleThreadExecutor()
     private val sp by lazy { getSharedPreferences("p", 0) }
 
@@ -86,10 +84,6 @@ class Main : Activity() {
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
     // настройки анимаций (экран «Анимации»)
-    private fun ikey() = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}/" +
-            "${sp.getInt("sh", 0)}/${sp.getString("pk", "")}/" +
-            "${sp.getInt("dn", 1)}/${sp.getInt("dt", 22)}/${sp.getString("dk", "")}"
-
     private fun ap() = sp.getInt("ap", 150)                  // пауза перед запуском, мс
     private fun ar() = sp.getInt("ar", 100) / 100f           // множитель скругления
     private fun ms(v: Long) = (v / (sp.getInt("as", 100) / 100f)).toLong()   // скорость
@@ -146,18 +140,13 @@ class Main : Activity() {
             })
         }
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        dock = LinearLayout(this).apply {
-            visibility = View.GONE
-            gravity = Gravity.CENTER
-            setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
-        }
 
         // верхняя панель: «Готово»
         hd = LinearLayout(this).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             visibility = View.GONE
             addView(TextView(context).apply {
-                text = L.t("Готово")
+                text = "Готово"
                 textSize = 18f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -172,17 +161,17 @@ class Main : Activity() {
             visibility = View.GONE
             setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
             val l = LinearLayout.LayoutParams(0, -2, 1f)
-            addView(btn(0, L.t("Обои")) {
+            addView(btn(0, "Обои") {
                 try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (e: Exception) {}
             }, l)
-            addView(btn(1, L.t("Главная")) {
+            addView(btn(1, "Главная") {
                 sp.edit().putInt("home", pager.currentItem).apply()
-                Toast.makeText(context, "${L.t("Главная страница")}: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Главная страница: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(2, L.t("Виджеты")) {
-                Toast.makeText(context, L.t("Виджеты: в следующей версии"), Toast.LENGTH_SHORT).show()
+            addView(btn(2, "Виджеты") {
+                Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(3, L.t("Настройки")) {
+            addView(btn(3, "Настройки") {
                 openCfg(it)
             }, l)
         }
@@ -192,7 +181,6 @@ class Main : Activity() {
             addView(hd, LinearLayout.LayoutParams(-1, 56.dp()))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dots, LinearLayout.LayoutParams(-1, 28.dp()))
-            addView(dock, LinearLayout.LayoutParams(-1, -2).apply { setMargins(14.dp(), 0, 14.dp(), 6.dp()) })
             addView(bar, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 v.setPadding(0, i.systemWindowInsetTop + 8.dp(), 0, i.systemWindowInsetBottom + 8.dp())
@@ -202,7 +190,6 @@ class Main : Activity() {
         frame = FrameLayout(this).apply { addView(root, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(frame)
 
-        iv = ikey()
         registerReceiver(rx, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -214,15 +201,20 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (lv != L.ver) {
-            recreate()
-            return
+        // список скрытых приложений мог измениться («Безопасность и конфиденциальность»)
+        if (!edit) {
+            val hs = sp.getStringSet("h", emptySet())!!
+            if (hs != hidden) {
+                hidden.clear()
+                hidden.addAll(hs)
+                refresh()
+            }
         }
         // настройки «Иконки» могли измениться
-        val k = ikey()
+        val k = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}"
         if (k != iv) {
             iv = k
-            load()
+            pager.adapter?.notifyDataSetChanged()
         }
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
@@ -278,44 +270,6 @@ class Main : Activity() {
         apps = if (edit) all else all.filter { it.pkg !in hidden }
         pager.adapter!!.notifyDataSetChanged()
         buildDots()
-        buildDock()
-    }
-
-    // ---------- док ----------
-
-    private fun buildDock() {
-        dock.removeAllViews()
-        if (sp.getInt("dn", 1) != 1 || edit) {
-            dock.visibility = View.GONE
-            return
-        }
-        val alpha = sp.getInt("dt", 22) * 255 / 100
-        dock.background = GradientDrawable().apply {
-            setColor((alpha shl 24) or 0xFFFFFF)
-            cornerRadius = 30.dp().toFloat()
-        }
-        val sz = sp.getInt("is", 52).dp()
-        for (pk in Ik.dock(sp, packageManager)) {
-            val a = all.firstOrNull { it.pkg == pk }
-            val cell = FrameLayout(this)
-            if (a != null) {
-                val img = ImageView(this).apply {
-                    setImageDrawable(a.icon)
-                    setOnClickListener { launch(a, this) }
-                    setOnLongClickListener { info(a); true }
-                    setOnTouchListener { v, e ->
-                        when (e.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> v.animate().scaleX(.88f).scaleY(.88f).setStartDelay(0).setDuration(100).start()
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(100).start()
-                        }
-                        false
-                    }
-                }
-                cell.addView(img, FrameLayout.LayoutParams(sz, sz, Gravity.CENTER))
-            }
-            dock.addView(cell, LinearLayout.LayoutParams(0, sz + 12.dp(), 1f))
-        }
-        dock.visibility = View.VISIBLE
     }
 
     // ---------- данные ----------
@@ -323,16 +277,12 @@ class Main : Activity() {
     private fun load() = bg.execute {
         val pm = packageManager
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val shape = sp.getInt("sh", 0)
-        val pkName = sp.getString("pk", "") ?: ""
-        val pack = if (pkName.isNotEmpty()) Ik.loadPack(pm, pkName) else null
-        val isz = (72 * resources.displayMetrics.density).toInt()
         val list = pm.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .map {
                 val p = it.activityInfo.packageName
                 App(
-                    it.loadLabel(pm).toString(), Ik.make(resources, pm, it, isz, shape, pack), p,
+                    it.loadLabel(pm).toString(), it.loadIcon(pm), p,
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setClassName(p, it.activityInfo.name)
                 )
