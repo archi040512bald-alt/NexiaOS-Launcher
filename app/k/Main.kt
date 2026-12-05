@@ -70,6 +70,7 @@ class Main : Activity() {
     private var by = 0f
     private var rad = 1f
     private var iv = ""
+    private val lv = L.ver
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -156,7 +157,7 @@ class Main : Activity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             visibility = View.GONE
             addView(TextView(context).apply {
-                text = "Готово"
+                text = L.t("Готово")
                 textSize = 18f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -171,17 +172,17 @@ class Main : Activity() {
             visibility = View.GONE
             setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
             val l = LinearLayout.LayoutParams(0, -2, 1f)
-            addView(btn(0, "Обои") {
+            addView(btn(0, L.t("Обои")) {
                 try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (e: Exception) {}
             }, l)
-            addView(btn(1, "Главная") {
+            addView(btn(1, L.t("Главная")) {
                 sp.edit().putInt("home", pager.currentItem).apply()
-                Toast.makeText(context, "Главная страница: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "${L.t("Главная страница")}: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(2, "Виджеты") {
-                Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
+            addView(btn(2, L.t("Виджеты")) {
+                Toast.makeText(context, L.t("Виджеты: в следующей версии"), Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(3, "Настройки") {
+            addView(btn(3, L.t("Настройки")) {
                 openCfg(it)
             }, l)
         }
@@ -213,6 +214,10 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (lv != L.ver) {
+            recreate()
+            return
+        }
         // настройки «Иконки» могли измениться
         val k = ikey()
         if (k != iv) {
