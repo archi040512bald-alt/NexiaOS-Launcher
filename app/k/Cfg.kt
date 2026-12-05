@@ -64,7 +64,7 @@ class Cfg : Activity() {
             0xFF5B7BFF to 0xFF9B5CF6, 0xFF9D5CF0 to 0xFF6C47E0, 0xFFFF7A45 to 0xFF1FC8D8,
             0xFFF9C740 to 0xFF4C86F7, 0xFF34C76F to 0xFF1FAE5A, 0xFF4A86FF to 0xFF2F5FEA,
             0xFFFF8F3D to 0xFF7B5CE0, 0xFF3D8BFF to 0xFF2F5CF0, 0xFFA3AAC8 to 0xFF7F87AE,
-            0xFFFF6FA5 to 0xFF8B5CF0
+            0xFFFF6FA5 to 0xFF8B5CF0, 0xFF2FD1C5 to 0xFF3B7BEF
         )
 
         private fun gear(): Path {
@@ -199,6 +199,19 @@ class Cfg : Activity() {
                         quadTo(16.4f, 16.4f, 16.6f, 14.3f); close()
                     }, f)
                 }
+                10 -> { // экран блокировки: замок
+                    s.strokeWidth = 2f
+                    c.drawPath(Path().apply {
+                        moveTo(8.6f, 10.8f); lineTo(8.6f, 8.2f)
+                        arcTo(RectF(8.6f, 4.2f, 15.4f, 12.2f), 180f, 180f)
+                        lineTo(15.4f, 10.8f)
+                    }, s)
+                    c.drawRoundRect(5.5f, 10.5f, 18.5f, 20.2f, 2.8f, 2.8f, f)
+                    f.color = 0xFF3585E8.toInt()
+                    c.drawCircle(12f, 14.6f, 1.55f, f)
+                    c.drawRoundRect(11.2f, 15.2f, 12.8f, 18.2f, .7f, .7f, f)
+                    f.color = Color.WHITE
+                }
                 else -> { // о телефоне
                     f.alpha = 235
                     c.drawRoundRect(7f, 3.5f, 17f, 20.5f, 2.4f, 2.4f, f)
@@ -252,7 +265,7 @@ class Cfg : Activity() {
 
     // ---------- действия ----------
 
-    private fun soon() = Toast.makeText(this, "Скоро", Toast.LENGTH_SHORT).show()
+    private fun soon() = Toast.makeText(this, tr("Скоро"), Toast.LENGTH_SHORT).show()
 
     private fun sys(a: String) {
         try {
@@ -281,7 +294,7 @@ class Cfg : Activity() {
         })
 
         card.addView(TextView(this).apply {
-            text = "О лаунчере"
+            text = tr("О лаунчере")
             textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
@@ -304,9 +317,9 @@ class Cfg : Activity() {
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, -2).apply { if (k == 1) topMargin = 12.dp() })
         }
-        line(1, "Разработчик: Vexia Labs (by Vexio01)")
-        line(2, "Версия: $VER")
-        line(3, "Платформа: Android")
+        line(1, tr("Разработчик") + ": Vexia Labs (by Vexio01)")
+        line(2, tr("Версия") + ": $VER")
+        line(3, tr("Платформа") + ": Android")
 
         card.addView(TextView(this).apply {
             text = "OK"
@@ -423,8 +436,17 @@ class Cfg : Activity() {
         setOnClickListener { f() }
     }
 
+    private var built = ""
+
+    override fun onResume() {
+        super.onResume()
+        if (Tr.want(this) != built) { Tr.reload(this); recreate() }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Tr.init(this)
+        built = Tr.code
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -435,7 +457,7 @@ class Cfg : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "Настройки"
+            text = tr("Настройки")
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 14.dp())
@@ -443,7 +465,7 @@ class Cfg : Activity() {
 
         // поиск
         val et = EditText(this).apply {
-            hint = "Поиск настроек"
+            hint = tr("Поиск настроек")
             setHintTextColor(0xFF8A8A8E.toInt())
             setTextColor(Color.WHITE)
             textSize = 18f
@@ -462,17 +484,17 @@ class Cfg : Activity() {
         }, LinearLayout.LayoutParams(-1, 50.dp()).apply { bottomMargin = 22.dp() })
 
         val titles = listOf(
-            "Внешний вид и персонализация", "Меню приложений и Док-бар", "Анимации", "Умные функции и виджеты",
-            "Конфиденциальность и безопасность", "Система и резервное копирование",
-            "О лаунчере", "Язык", "О телефоне", "Иконки"
+            tr("Внешний вид и персонализация"), tr("Меню приложений и Док-бар"), tr("Анимации"), tr("Умные функции и виджеты"),
+            tr("Конфиденциальность и безопасность"), tr("Система и резервное копирование"),
+            tr("О лаунчере"), tr("Язык"), tr("О телефоне"), tr("Иконки"), tr("Экран блокировки")
         )
         val acts = listOf<() -> Unit>(
             { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { startActivity(Intent(this, Sec::class.java)) }, { startActivity(Intent(this, Bak::class.java)) },
             { about() }, { startActivity(Intent(this, Lng::class.java)) }, { startActivity(Intent(this, Pho::class.java)) },
-            { startActivity(Intent(this, Icn::class.java)) }
+            { startActivity(Intent(this, Icn::class.java)) }, { sys(Settings.ACTION_SECURITY_SETTINGS) }
         )
-        val groups = listOf(listOf(0, 1, 9, 2, 3), listOf(4, 5), listOf(6, 7, 8))
+        val groups = listOf(listOf(0, 1, 9, 2, 3, 10), listOf(4, 5), listOf(6, 7, 8))
 
         groups.forEachIndexed { gi, rng ->
             val card = LinearLayout(this).apply {
