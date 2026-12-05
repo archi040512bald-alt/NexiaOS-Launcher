@@ -180,6 +180,13 @@ class Icn : Activity() {
 
     // ---------- экран ----------
 
+    private val lv = L.ver
+
+    override fun onResume() {
+        super.onResume()
+        if (lv != L.ver) recreate()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -192,14 +199,14 @@ class Icn : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "Иконки"
+            text = L.t("Иконки")
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 6.dp())
         }, LinearLayout.LayoutParams(-1, -2))
 
         // --- форма ---
-        col.addView(hdr("Форма иконок"))
+        col.addView(hdr(L.t("Форма иконок")))
         var cur = sp.getInt("sh", 0).coerceIn(0, Ik.SHAPES.size - 1)
         val preview = ShapeView(false).apply { r = Ik.SHAPES[cur].second.copyOf() }
         val tiles = ArrayList<ShapeView>()
@@ -217,7 +224,7 @@ class Icn : Activity() {
                 setPadding(8.dp(), 6.dp(), 8.dp(), 0)
                 addView(tv, LinearLayout.LayoutParams(58.dp(), 58.dp()))
                 addView(TextView(context).apply {
-                    text = Ik.SHAPES[i].first
+                    text = L.t(Ik.SHAPES[i].first)
                     textSize = 12f
                     setTextColor(0xFFB0B0B5.toInt())
                     gravity = Gravity.CENTER
@@ -249,7 +256,7 @@ class Icn : Activity() {
         }, LinearLayout.LayoutParams(-1, -2))
 
         // --- наборы иконок ---
-        col.addView(hdr("Набор иконок"))
+        col.addView(hdr(L.t("Набор иконок")))
         var pk = sp.getString("pk", "") ?: ""
         val checks = ArrayList<Pair<String, TextView>>()
         fun refreshChecks() { for ((k, ck) in checks) ck.visibility = if (k == pk) View.VISIBLE else View.INVISIBLE }
@@ -288,13 +295,13 @@ class Icn : Activity() {
         val found = Ik.ACTS.flatMap { pm.queryIntentActivities(Intent(it), 0) }
             .distinctBy { it.activityInfo.packageName }
         col.addView(card().apply {
-            addView(packRow(null, "Без набора", ""))
+            addView(packRow(null, L.t("Без набора"), ""))
             for (ri in found) {
                 addView(packRow(ri.loadIcon(pm), ri.loadLabel(pm).toString(), ri.activityInfo.packageName))
             }
             if (found.isEmpty()) {
                 addView(TextView(context).apply {
-                    text = "Наборы не найдены. Установите набор иконок (Nova, ADW, Apex, Go) из Google Play, он появится здесь."
+                    text = L.t("Наборы не найдены. Установите набор иконок (Nova, ADW, Apex, Go) из Google Play, он появится здесь.")
                     textSize = 15f
                     setTextColor(0xFF8E8E93.toInt())
                     setPadding(22.dp(), 4.dp(), 22.dp(), 18.dp())
@@ -304,15 +311,15 @@ class Icn : Activity() {
         refreshChecks()
 
         // --- размеры ---
-        col.addView(hdr("Размер и подписи"))
+        col.addView(hdr(L.t("Размер и подписи")))
         col.addView(card().apply {
-            addView(slider("Размер иконок", "is", 40, 72, 52, 2) { "$it dp" })
-            addView(toggle("Подписи под иконками", "tl", true))
-            addView(slider("Размер подписей", "ts", 9, 14, 11, 1) { "$it sp" })
+            addView(slider(L.t("Размер иконок"), "is", 40, 72, 52, 2) { "$it dp" })
+            addView(toggle(L.t("Подписи под иконками"), "tl", true))
+            addView(slider(L.t("Размер подписей"), "ts", 9, 14, 11, 1) { "$it sp" })
         }, LinearLayout.LayoutParams(-1, -2))
 
         col.addView(TextView(this).apply {
-            text = "Сбросить по умолчанию"
+            text = L.t("Сбросить по умолчанию")
             textSize = 18f
             setTextColor(0xFF4A86FF.toInt())
             gravity = Gravity.CENTER
