@@ -10,11 +10,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
+import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import kotlin.math.PI
 import kotlin.math.abs
@@ -27,122 +27,182 @@ import kotlin.math.sin
 object Ik {
     const val N = 144
 
-    val SHAPES = listOf("Как у приложения", "Круг", "Скруглённый квадрат", "Квадрат", "Суперэллипс")
-    private val ACTIONS = listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.gau.go.launcherex.theme")
+    val SHAPES = listOf(
+        "Как у приложения",
+        "Круг",
+        "Скруглённый квадрат",
+        "Квадрат",
+        "Суперэллипс"
+    )
 
-    class Pack(val res: Resources, val pkg: String, val map: HashMap<String, String>)
+    private val ACTIONS = listOf(
+        "org.adw.launcher.THEMES",
+        "com.novalauncher.THEME",
+        "com.gau.go.launcherex.theme"
+    )
+
+    class Pack(
+        val res: Resources,
+        val pkg: String,
+        val map: HashMap<String, String>
+    )
 
     fun packs(pm: PackageManager): List<Pair<String, String>> {
-        val m = LinkedHashMap<String, String>()
-        for (a in ACTIONS) {
+        val result = LinkedHashMap<String, String>()
+        for (action in ACTIONS) {
             try {
-                for (r in pm.queryIntentActivities(Intent(a), 0)) {
-                    m[r.activityInfo.packageName] = r.loadLabel(pm).toString()
+                val activities = pm.queryIntentActivities(Intent(action), 0)
+                for (info in activities) {
+                    val pkgName = info.activityInfo.packageName
+                    result[pkgName] = info.loadLabel(pm).toString()
                 }
-            } catch (e: Exception) {}
+            } catch (_: Exception) {
+            }
         }
-        return m.map { it.key to it.value }.sortedBy { it.second.lowercase() }
+        return result.map { it.key to it.value }.sortedBy { it.second.lowercase() }
     }
 
     fun openPack(pm: PackageManager, pkg: String): Pack? {
-        try {
+        return try {
             val res = pm.getResourcesForApplication(pkg)
-            val id = res.getIdentifier("appfilter", "xml", pkg)
-            val xp: XmlPullParser = if (id != 0) res.getXml(id) else {
-                android.util.Xml.newPullParser().apply { setInput(res.assets.open("appfilter.xml"), null) }
+            val xmlId = res.getIdentifier("appfilter", "xml", pkg)
+            val parser: XmlPullParser = if (xmlId != 0) {
+                res.getXml(xmlId)
+            } else {
+                Xml.newPullParser().apply {
+                    setInput(res.assets.open("appfilter.xml"), null)
+                }
             }
+
             val map = HashMap<String, String>()
-            var ev = xp.eventType
-            while (ev != XmlPullParser.END_DOCUMENT) {
-                if (ev == XmlPullParser.START_TAG && xp.name == "item") {
-                    val c = xp.getAttributeValue(null, "component")
-                    val d = xp.getAttributeValue(null, "drawable")
-                    if (c != null && d != null && c.startsWith("ComponentInfo{") && c.endsWith("}")) {
-                        map[c.substring(14, c.length - 1)] = d
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                if (eventType == XmlPullParser.START_TAG && parser.name == "item") {
+                    val component = parser.getAttributeValue(null, "component")
+                    val drawable = parser.getAttributeValue(null, "drawable")
+                    if (component != null &&
+                        drawable != null &&
+                        component.startsWith("ComponentInfo{") &&
+                        component.endsWith("}")
+                    ) {
+                        map[component.substring(14, component.length - 1)] = drawable
                     }
                 }
-                ev = xp.next()
+                eventType = parser.next()
             }
-            return Pack(res, pkg, map)
-        } catch (e: Throwable) {
-            return null
+            Pack(res, pkg, map)
+        } catch (_: Throwable) {
+            null
         }
     }
 
-    fun icon(ctx: Context, pm: PackageManager, ri: ResolveInfo, shape: Int, pack: Pack?): Drawable {
-        val ai = ri.activityInfo
+    @Suppress("DEPRECATION")
+    fun icon(
+        ctx: Context,
+        pm: PackageManager,
+        ri: ResolveInfo,
+        shape: Int,
+        pack: Pack?
+    ): Drawable {
+        val activityInfo = ri.activityInfo
         if (pack != null) {
-            val n = pack.map[ai.packageName + "/" + ai.name]
-            if (n != null) {
-                val id = pack.res.getIdentifier(n, "drawable", pack.pkg)
-                if (id != 0) {
+            val drawableName = pack.map["${activityInfo.packageName}/${activityInfo.name}"]
+            if (drawableName != null) {
+                val resId = pack.res.getIdentifier(drawableName, "drawable", pack.pkg)
+                if (resId != 0) {
                     try {
-                        val d = pack.res.getDrawable(id, null)
-                        if (d != null) return d
-                    } catch (e: Exception) {}
+                        val packedDrawable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            pack.res.getDrawable(resId, null)
+                        } else {
+                            pack.res.getDrawable(resId)
+                        }
+                        if (packedDrawable != null) return packedDrawable
+                    } catch (_: Exception) {
+                    }
                 }
             }
         }
-        val d = ri.loadIcon(pm)
-        return if (shape == 0) d else shaped(ctx, d, shape)
+
+        val defaultIcon = ri.loadIcon(pm)
+        return if (shape == 0) defaultIcon else shaped(ctx, defaultIcon, shape)
     }
 
-    private fun path(shape: Int, s: Float): Path {
-        val p = Path()
+    private fun buildShapePath(shape: Int, size: Float): Path {
+        val path = Path()
         when (shape) {
-            1 -> p.addCircle(s / 2, s / 2, s / 2, Path.Direction.CW)
-            2 -> p.addRoundRect(0f, 0f, s, s, s * .28f, s * .28f, Path.Direction.CW)
-            3 -> p.addRoundRect(0f, 0f, s, s, s * .06f, s * .06f, Path.Direction.CW)
+            1 -> path.addCircle(size / 2f, size / 2f, size / 2f, Path.Direction.CW)
+            2 -> path.addRoundRect(0f, 0f, size, size, size * 0.28f, size * 0.28f, Path.Direction.CW)
+            3 -> path.addRoundRect(0f, 0f, size, size, size * 0.06f, size * 0.06f, Path.Direction.CW)
             else -> {
-                val st = 96
-                for (i in 0 until st) {
-                    val t = i * 2 * PI / st
-                    val c = cos(t)
-                    val sn = sin(t)
-                    val x = (s / 2 + s / 2 * sign(c) * abs(c).pow(.5)).toFloat()
-                    val y = (s / 2 + s / 2 * sign(sn) * abs(sn).pow(.5)).toFloat()
-                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                val steps = 96
+                val half = size / 2.0
+                for (i in 0 until steps) {
+                    val t = i * 2.0 * PI / steps
+                    val cosT = cos(t)
+                    val sinT = sin(t)
+                    val x = (half + half * sign(cosT) * abs(cosT).pow(0.5)).toFloat()
+                    val y = (half + half * sign(sinT) * abs(sinT).pow(0.5)).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
-                p.close()
+                path.close()
             }
         }
-        return p
+        return path
     }
 
-    private fun avg(d: Drawable): Int {
-        val n = 8
-        val bm = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-        val b = d.bounds
-        d.setBounds(0, 0, n, n)
-        d.draw(Canvas(bm))
-        d.bounds = b
-        var r = 0; var g = 0; var bl = 0; var c = 0
-        for (x in 0 until n) for (y in 0 until n) {
-            val px = bm.getPixel(x, y)
-            if (Color.alpha(px) > 128) { r += Color.red(px); g += Color.green(px); bl += Color.blue(px); c++ }
+    private fun averageColor(drawable: Drawable): Int {
+        val sampleSize = 8
+        val bitmap = Bitmap.createBitmap(sampleSize, sampleSize, Bitmap.Config.ARGB_8888)
+        val oldBounds = drawable.copyBounds()
+        drawable.setBounds(0, 0, sampleSize, sampleSize)
+        drawable.draw(Canvas(bitmap))
+        drawable.bounds = oldBounds
+
+        var r = 0
+        var g = 0
+        var b = 0
+        var count = 0
+
+        for (x in 0 until sampleSize) {
+            for (y in 0 until sampleSize) {
+                val pixel = bitmap.getPixel(x, y)
+                if (Color.alpha(pixel) > 128) {
+                    r += Color.red(pixel)
+                    g += Color.green(pixel)
+                    b += Color.blue(pixel)
+                    count++
+                }
+            }
         }
-        return if (c == 0) 0xFF2A2A2A.toInt() else Color.rgb(r / c, g / c, bl / c)
+        bitmap.recycle()
+        return if (count == 0) 0xFF2A2A2A.toInt() else Color.rgb(r / count, g / count, b / count)
     }
 
-    private fun shaped(ctx: Context, d: Drawable, shape: Int): Drawable {
-        val s = N
-        val bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bm)
-        if (d is AdaptiveIconDrawable) {
-            val o = s / 4   // слои адаптивной иконки на 50% больше видимой части
-            d.background?.let { it.setBounds(-o, -o, s + o, s + o); it.draw(c) }
-            d.foreground?.let { it.setBounds(-o, -o, s + o, s + o); it.draw(c) }
+    private fun shaped(ctx: Context, drawable: Drawable, shape: Int): Drawable {
+        val size = N
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        // Обрезаем холст по форме до отрисовки слоёв
+        canvas.clipPath(buildShapePath(shape, size.toFloat()))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
+            val offset = size / 4 // Слои адаптивной иконки на 50% больше видимой части
+            drawable.background?.let {
+                it.setBounds(-offset, -offset, size + offset, size + offset)
+                it.draw(canvas)
+            }
+            drawable.foreground?.let {
+                it.setBounds(-offset, -offset, size + offset, size + offset)
+                it.draw(canvas)
+            }
         } else {
-            c.drawColor(avg(d))
-            val i = (s * .16f).toInt()
-            d.setBounds(i, i, s - i, s - i)
-            d.draw(c)
+            canvas.drawColor(averageColor(drawable))
+            val inset = (size * 0.16f).toInt()
+            drawable.setBounds(inset, inset, size - inset, size - inset)
+            drawable.draw(canvas)
         }
-        // маска формы со сглаживанием
-        val mask = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        Canvas(mask).drawPath(path(shape, s.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        c.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-        mask.recycle()
-        return BitmapDrawable(ctx.resources, bm)
+
+        return BitmapDrawable(ctx.resources, bitmap)
     }
 }
