@@ -84,6 +84,9 @@ class Main : Activity() {
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
     // настройки анимаций (экран «Анимации»)
+    private fun ikey() = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}/" +
+            "${sp.getInt("sh", 0)}/${sp.getString("pk", "")}"
+
     private fun ap() = sp.getInt("ap", 150)                  // пауза перед запуском, мс
     private fun ar() = sp.getInt("ar", 100) / 100f           // множитель скругления
     private fun ms(v: Long) = (v / (sp.getInt("as", 100) / 100f)).toLong()   // скорость
@@ -190,6 +193,7 @@ class Main : Activity() {
         frame = FrameLayout(this).apply { addView(root, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(frame)
 
+        iv = ikey()
         registerReceiver(rx, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -202,10 +206,10 @@ class Main : Activity() {
     override fun onResume() {
         super.onResume()
         // настройки «Иконки» могли измениться
-        val k = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}"
+        val k = ikey()
         if (k != iv) {
             iv = k
-            pager.adapter?.notifyDataSetChanged()
+            load()
         }
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
@@ -268,12 +272,16 @@ class Main : Activity() {
     private fun load() = bg.execute {
         val pm = packageManager
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val shape = sp.getInt("sh", 0)
+        val pkName = sp.getString("pk", "") ?: ""
+        val pack = if (pkName.isNotEmpty()) Ik.loadPack(pm, pkName) else null
+        val isz = (72 * resources.displayMetrics.density).toInt()
         val list = pm.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .map {
                 val p = it.activityInfo.packageName
                 App(
-                    it.loadLabel(pm).toString(), it.loadIcon(pm), p,
+                    it.loadLabel(pm).toString(), Ik.make(resources, pm, it, isz, shape, pack), p,
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setClassName(p, it.activityInfo.name)
                 )
