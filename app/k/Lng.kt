@@ -1,119 +1,189 @@
 package x
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.LinearSnapHelper
-import androidx.recyclerview.widget.RecyclerView
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
-/** Выбор языка: большое «колесо» с магнитом к центру. */
 @Suppress("DEPRECATION")
 class Lng : Activity() {
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
     private val sp by lazy { getSharedPreferences("p", 0) }
-    private val itemH by lazy { 84.dp() }
 
-    private lateinit var title: TextView
-    private lateinit var hint: TextView
-    private lateinit var rv: RecyclerView
-    private lateinit var lm: LinearLayoutManager
-    private val snap = LinearSnapHelper()
-    private var cur = 0
-    private var last = -1
+    private val langs = listOf(
+        "ru" to "Русский", "en" to "English", "uk" to "Українська", "be" to "Беларуская",
+        "kk" to "Қазақша", "de" to "Deutsch", "fr" to "Français", "es" to "Español",
+        "it" to "Italiano", "pt" to "Português", "tr" to "Türkçe", "pl" to "Polski",
+        "zh" to "中文", "ja" to "日本語", "ko" to "한국어", "ar" to "العربية", "hi" to "हिन्दी"
+    )
 
-    inner class VH(box: LinearLayout, val t: TextView, val s: TextView) : RecyclerView.ViewHolder(box)
+    // язык системы (если его нет в списке — English)
+    private fun sysIdx(): Int {
+        val l = Locale.getDefault().language
+        val i = langs.indexOfFirst { it.first == l }
+        return if (i >= 0) i else 1
+    }
 
-    inner class Ad : RecyclerView.Adapter<VH>() {
-        override fun getItemCount() = L.LANGS.size + 1
+    // ---------- вертикальный барабан языков ----------
 
-        override fun onCreateViewHolder(p: ViewGroup, type: Int): VH {
-            val t = TextView(this@Lng).apply {
-                textSize = 34f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    inner class Wheel(private val names: List<String>) : View(this@Lng) {
+        var cur = 0
+        var onPick: (Int) -> Unit = {}
+
+        private var off = 0f
+        private val ih = 66.dp().toFloat()
+        private val big = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 30f, resources.displayMetrics)
+        private val small = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 21f, resources.displayMetrics)
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A3A3C.toInt() }
+        private var an: ValueAnimator? = null
+        private var vt: VelocityTracker? = null
+        private var ly = 0f
+        private var y0 = 0f
+        private var moved = false
+        private var lastTick = 0
+
+        fun jump(i: Int) {
+            an?.cancel()
+            cur = i
+            off = i.toFloat()
+            lastTick = i
+            invalidate()
+        }
+
+        fun go(i: Int) {
+            val t = i.coerceIn(0, names.size - 1)
+            an?.cancel()
+            val from = off
+            var ok = true
+            an = ValueAnimator.ofFloat(from, t.toFloat()).apply {
+                duration = (200 + abs(t - from) * 45f).toLong().coerceAtMost(650L)
+                interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener {
+                    off = it.animatedValue as Float
+                    tick()
+                    invalidate()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationCancel(a: Animator) { ok = false }
+                    override fun onAnimationEnd(a: Animator) { if (ok) settle(t) }
+                })
+                start()
             }
-            val s = TextView(this@Lng).apply {
-                textSize = 14f
-                setTextColor(0xFF8E8E93.toInt())
-                gravity = Gravity.CENTER
+        }
+
+        private fun settle(t: Int) {
+            off = t.toFloat()
+            if (t != cur) {
+                cur = t
+                onPick(t)
             }
-            val box = LinearLayout(this@Lng).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                layoutParams = RecyclerView.LayoutParams(-1, itemH)
-                cameraDistance = 20000f
-                addView(t)
-                addView(s)
-                setOnClickListener { v ->
-                    rv.smoothScrollBy(0, ((v.top + v.bottom) / 2f - rv.height / 2f).toInt())
+            invalidate()
+        }
+
+        private fun tick() {
+            val r = off.roundToInt()
+            if (r != lastTick) {
+                lastTick = r
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    an?.cancel()
+                    vt?.recycle()
+                    vt = VelocityTracker.obtain()
+                    vt?.addMovement(e)
+                    ly = e.y
+                    y0 = e.y
+                    moved = false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    if (abs(e.y - y0) > 8.dp()) moved = true
+                    off = (off - (e.y - ly) / ih).coerceIn(0f, (names.size - 1).toFloat())
+                    ly = e.y
+                    tick()
+                    invalidate()
+                }
+                MotionEvent.ACTION_UP -> {
+                    vt?.addMovement(e)
+                    if (!moved) {
+                        go((off + (e.y - height / 2f) / ih).roundToInt())
+                    } else {
+                        vt?.computeCurrentVelocity(1000)
+                        val vy = vt?.yVelocity ?: 0f
+                        go((off - vy / ih * 0.22f).roundToInt())
+                    }
+                    vt?.recycle()
+                    vt = null
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    go(off.roundToInt())
+                    vt?.recycle()
+                    vt = null
                 }
             }
-            return VH(box, t, s)
+            return true
         }
 
-        override fun onBindViewHolder(h: VH, pos: Int) {
-            if (pos == 0) {
-                h.t.text = L.t("Системный")
-                h.s.text = L.NAMES[L.LANGS.indexOf(L.resolve(""))]
-            } else {
-                h.t.text = L.NAMES[pos - 1]
-                h.s.text = L.ENG[pos - 1]
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cy = h / 2f
+            val m = 18.dp().toFloat()
+            val r = 26.dp().toFloat()
+
+            // серая подсветка выбранного
+            c.drawRoundRect(RectF(m, cy - ih * 0.46f, w - m, cy + ih * 0.46f), r, r, bg)
+
+            val lo = max(0, (off - h / 2f / ih).toInt() - 1)
+            val hi = min(names.size - 1, (off + h / 2f / ih).toInt() + 1)
+            for (i in lo..hi) {
+                val d = i - off
+                val ad = abs(d)
+                val y = cy + d * ih
+                if (y < -ih || y > h + ih) continue
+                val k = min(ad, 1f)
+                val far = min(max(ad - 1f, 0f), 4f)
+                p.textSize = (big + (small - big) * k) * (1f - 0.04f * far)
+                p.color = Color.WHITE
+                p.alpha = (255f * (1f - 0.55f * k) * (1f - 0.18f * far)).toInt().coerceIn(30, 255)
+                p.typeface = if (k < 0.5f) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
+                val fm = p.fontMetrics
+                c.drawText(names[i], w / 2f, y - (fm.ascent + fm.descent) / 2f, p)
             }
         }
-
-        override fun onViewAttachedToWindow(h: VH) {
-            h.itemView.post { fx() }
-        }
     }
 
-    // эффект колеса: центр крупный и яркий, края уменьшаются, бледнеют и «заваливаются»
-    private fun fx() {
-        val cy = rv.height / 2f
-        for (i in 0 until rv.childCount) {
-            val c = rv.getChildAt(i)
-            val d = ((c.top + c.bottom) / 2f - cy) / itemH
-            val a = abs(d).coerceAtMost(2.5f)
-            val s = 1f - .16f * a
-            c.scaleX = s
-            c.scaleY = s
-            c.alpha = (1f - .3f * a).coerceAtLeast(.18f)
-            c.rotationX = -d * 16f
-        }
-    }
-
-    private fun centerPos(): Int {
-        val v = snap.findSnapView(lm) ?: return -1
-        return rv.getChildAdapterPosition(v)
-    }
-
-    private fun swap(v: TextView, txt: () -> String) {
-        v.animate().alpha(0f).translationY(-10.dp().toFloat()).setDuration(120).withEndAction {
-            v.text = txt()
-            v.translationY = 10.dp().toFloat()
-            v.animate().alpha(1f).translationY(0f).setDuration(240)
-                .setInterpolator(DecelerateInterpolator()).start()
-        }.start()
-    }
-
-    private fun choose(pos: Int) {
-        L.set(this, if (pos == 0) "" else L.LANGS[pos - 1])
-        rv.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        swap(title) { L.t("Язык") }
-        swap(hint) { L.t("Язык применяется ко всему лаунчеру") }
-        rv.adapter?.notifyItemChanged(0)
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(0, R.anim.c_out)
     }
 
     override fun onCreate(b: Bundle?) {
@@ -122,94 +192,63 @@ class Lng : Activity() {
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
 
-        // при первом запуске выбран «Системный»
-        val pref = sp.getString("lg", "") ?: ""
-        cur = if (pref.isEmpty()) 0 else (L.LANGS.indexOf(pref) + 1).coerceAtLeast(0)
-
-        title = TextView(this).apply {
-            text = L.t("Язык")
-            textSize = 36f
-            setTextColor(Color.WHITE)
-            setPadding(31.dp(), 12.dp(), 0, 4.dp())
-        }
-        hint = TextView(this).apply {
-            text = L.t("Язык применяется ко всему лаунчеру")
-            textSize = 14f
-            setTextColor(0xFF8E8E93.toInt())
-            setPadding(31.dp(), 0, 31.dp(), 0)
-        }
-
-        lm = LinearLayoutManager(this)
-        rv = RecyclerView(this).apply {
-            layoutManager = lm
-            adapter = Ad()
-            overScrollMode = View.OVER_SCROLL_NEVER
-            clipToPadding = false
-            snap.attachToRecyclerView(this)
-            addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(r: RecyclerView, dx: Int, dy: Int) {
-                    fx()
-                    val p = centerPos()
-                    if (p != last) {
-                        if (last != -1) r.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        last = p
-                    }
-                }
-
-                override fun onScrollStateChanged(r: RecyclerView, state: Int) {
-                    if (state == RecyclerView.SCROLL_STATE_IDLE) {
-                        val p = centerPos()
-                        if (p >= 0 && p != cur) {
-                            cur = p
-                            choose(p)
-                        }
-                    }
-                }
-            })
-        }
-
-        // стеклянная полоса выбора под центральной строкой
-        val glass = View(this).apply {
-            background = GradientDrawable().apply {
-                setColor(0x1FFFFFFF)
-                cornerRadius = 30.dp().toFloat()
-                setStroke(1.dp(), 0x33FFFFFF)
-            }
-        }
-        val wheel = FrameLayout(this).apply {
-            addView(glass, FrameLayout.LayoutParams(-1, 80.dp(), Gravity.CENTER).apply {
-                setMargins(20.dp(), 0, 20.dp(), 0)
-            })
-            addView(rv, FrameLayout.LayoutParams(-1, -1))
-        }
-
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(title)
-            addView(hint)
-            addView(wheel, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = 8.dp() })
+            setPadding(14.dp(), 0, 14.dp(), 14.dp())
         }
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            addView(col, FrameLayout.LayoutParams(-1, -1))
-            setOnApplyWindowInsetsListener { _, i ->
-                col.setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom + 16.dp())
-                i
+
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(BackBtn(context).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(46.dp(), 46.dp()))
+            addView(TextView(context).apply {
+                text = "Язык"
+                textSize = 25f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 16.dp() })
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = 14.dp()
+            leftMargin = 4.dp()
+        })
+
+        val l = Locale.getDefault().language
+        val known = langs.any { it.first == l }
+        col.addView(TextView(this).apply {
+            text = "Язык системы: " + (if (known) langs[sysIdx()].second else Locale.getDefault().displayLanguage)
+            textSize = 15f
+            setTextColor(0xFF8E8E93.toInt())
+            setPadding(6.dp(), 0, 6.dp(), 0)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.dp() })
+
+        val wheel = Wheel(langs.map { it.second })
+        val saved = sp.getString("lang", null)
+        val start = langs.indexOfFirst { it.first == saved }.let { if (it >= 0) it else sysIdx() }
+        wheel.jump(start)
+        wheel.onPick = { i ->
+            // выбор совпал с системным — значит «как в системе»
+            if (i == sysIdx()) sp.edit().remove("lang").apply()
+            else sp.edit().putString("lang", langs[i].first).apply()
+        }
+        col.addView(wheel, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = 8.dp() })
+
+        col.addView(TextView(this).apply {
+            text = "Как в системе"
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(0xFF4A86FF.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 20.dp(), 0, 20.dp())
+            background = GradientDrawable().apply {
+                setColor(0xFF1F1F21.toInt())
+                cornerRadius = 28.dp().toFloat()
             }
-        }
-        setContentView(root)
+            setOnClickListener { wheel.go(sysIdx()) }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.dp() })
 
-        rv.post {
-            val p = (rv.height - itemH) / 2
-            rv.setPadding(0, p, 0, p)
-            lm.scrollToPositionWithOffset(cur, 0)
-            rv.post { fx() }
+        col.setOnApplyWindowInsetsListener { v, i ->
+            v.setPadding(14.dp(), i.systemWindowInsetTop, 14.dp(), i.systemWindowInsetBottom + 14.dp())
+            i
         }
-
-        // плавное появление колеса
-        wheel.alpha = 0f
-        wheel.translationY = 40.dp().toFloat()
-        wheel.animate().alpha(1f).translationY(0f).setDuration(520)
-            .setInterpolator(DecelerateInterpolator(1.6f)).start()
+        setContentView(col)
     }
 }
