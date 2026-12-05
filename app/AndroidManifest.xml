@@ -53,5 +53,17 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/D" />
+
+        <activity
+            android:name="x.Sec"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
+
+        <activity
+            android:name="x.Hid"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
     </application>
 </manifest>
