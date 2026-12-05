@@ -69,6 +69,7 @@ class Main : Activity() {
     private var bx = 0f
     private var by = 0f
     private var rad = 1f
+    private var iv = ""
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -200,6 +201,12 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // настройки «Иконки» могли измениться
+        val k = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}"
+        if (k != iv) {
+            iv = k
+            pager.adapter?.notifyDataSetChanged()
+        }
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
             if (SystemClock.uptimeMillis() - cardTime > 120_000) removeCard() else collapse(110)
@@ -327,7 +334,7 @@ class Main : Activity() {
         lp.height = (rIcon[3] + (frame.height - rIcon[3]) * t).toInt()
         c.layoutParams = lp
         (c.background as GradientDrawable).cornerRadius = rIcon[2] * .22f * rad * (1 - t)
-        val sz = (52.dp() + 40.dp() * t).toInt()
+        val sz = (rIcon[2] + 40.dp() * t).toInt()
         val il = ic.layoutParams
         il.width = sz
         il.height = sz
@@ -360,7 +367,7 @@ class Main : Activity() {
         val ic = ImageView(this).apply { setImageDrawable(a.icon) }
         val c = FrameLayout(this).apply {
             background = GradientDrawable().apply { setColor(avg(a)) }
-            addView(ic, FrameLayout.LayoutParams(52.dp(), 52.dp(), Gravity.CENTER))
+            addView(ic, FrameLayout.LayoutParams(src.width, src.height, Gravity.CENTER))
             alpha = 0f
         }
         frame.addView(c, FrameLayout.LayoutParams(src.width, src.height).apply {
@@ -588,11 +595,11 @@ class Main : Activity() {
         val img = ImageView(context)
         val tv = TextView(context)
         val ck = TextView(context)
+        private val box = FrameLayout(context)
 
         init {
             orientation = VERTICAL
             gravity = Gravity.CENTER
-            val box = FrameLayout(context)
             box.addView(img, FrameLayout.LayoutParams(52.dp(), 52.dp(), Gravity.CENTER))
             ck.apply {
                 gravity = Gravity.CENTER
@@ -633,6 +640,21 @@ class Main : Activity() {
             }
         }
 
+        // размеры из настроек «Иконки»
+        private fun style() {
+            val sz = sp.getInt("is", 52).dp()
+            val il = img.layoutParams
+            il.width = sz
+            il.height = sz
+            img.layoutParams = il
+            val bl = box.layoutParams
+            bl.width = sz + 12.dp()
+            bl.height = sz + 6.dp()
+            box.layoutParams = bl
+            tv.textSize = sp.getInt("ts", 11).toFloat()
+            tv.visibility = if (sp.getInt("tl", 1) == 1) VISIBLE else GONE
+        }
+
         fun bind(a: App?) {
             if (a == null) {
                 visibility = INVISIBLE
@@ -641,6 +663,7 @@ class Main : Activity() {
                 return
             }
             visibility = VISIBLE
+            style()
             img.setImageDrawable(a.icon)
             tv.text = a.label
             if (edit) {
