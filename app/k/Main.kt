@@ -255,6 +255,7 @@ class Main : Activity() {
     override fun onNewIntent(i: Intent?) {
         super.onNewIntent(i)
         if (i?.hasCategory(Intent.CATEGORY_HOME) == true) {
+            cancelLaunch()
             if (edit) setEdit(false) else pager.setCurrentItem(sp.getInt("home", 0), true)
         }
     }
@@ -331,7 +332,8 @@ class Main : Activity() {
         expand(a, src)
         // системной анимации нет: приложение стартует, когда карточка уже почти на весь экран
         val o = ActivityOptions.makeCustomAnimation(this, 0, 0)
-        frame.postDelayed({
+        val r = Runnable {
+            pend = null
             try {
                 startActivity(
                     Intent(a.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
@@ -340,7 +342,24 @@ class Main : Activity() {
             } catch (e: Exception) {
                 collapse(0)
             }
-        }, ms(300) + ap().toLong())
+        }
+        pend = r
+        frame.postDelayed(r, ms(300) + ap().toLong())
+    }
+
+    private var pend: Runnable? = null
+
+    // вышли (домой / в другое окно) раньше, чем приложение успело запуститься: не запускаем
+    private fun cancelLaunch() {
+        val r = pend ?: return
+        frame.removeCallbacks(r)
+        pend = null
+        collapse(0)
+    }
+
+    override fun onPause() {
+        cancelLaunch()
+        super.onPause()
     }
 
     // ---------- карточка: иконка -> экран -> иконка ----------
@@ -362,6 +381,8 @@ class Main : Activity() {
     }
 
     private val clipR = Rect()
+    private var curT = 0f
+    private var srcV: View? = null
     private var clipRad = 0f
     private var blurV: ImageView? = null
 
@@ -384,7 +405,8 @@ class Main : Activity() {
         ic.scaleY = sc
         ic.translationX = l + w / 2 - rIcon[2] / 2f
         ic.translationY = tp + h / 2 - rIcon[3] / 2f
-        c.alpha = (t / .3f).coerceAtMost(1f)
+        curT = t
+        c.background.alpha = (((t / .3f).coerceAtMost(1f)) * 255).toInt()
         homeFx(t)
     }
 
@@ -439,12 +461,13 @@ class Main : Activity() {
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height
-        snapshot()
+        srcV = src
+        src.alpha = 0f          // настоящая иконка исчезает: вместо неё летит карточка
+        snapshot()              // снимок без неё
         val ic = ImageView(this).apply { setImageDrawable(a.icon) }
         val c = FrameLayout(this).apply {
-            background = GradientDrawable().apply { setColor(avg(a)) }
+            background = GradientDrawable().apply { setColor(avg(a)); alpha = 0 }
             addView(ic, FrameLayout.LayoutParams(src.width, src.height, Gravity.TOP or Gravity.START))
-            alpha = 0f
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(clipR, clipRad) }
             }
@@ -461,8 +484,7 @@ class Main : Activity() {
         if (card == null) return
         cardAnim?.cancel()
         if (fly) { flyBack(delay); return }
-        place(1f)
-        go(1f, 0f, ms(460), delay, iosEase) { removeCard() }
+        go(curT, 0f, ms(460), delay, iosEase) { removeCard() }
     }
 
     // ---------- возврат: окно отпускается там, где ушёл палец, и летит по дуге в иконку ----------
@@ -526,7 +548,7 @@ class Main : Activity() {
         ic.scaleY = sc
         ic.translationX = cx - rIcon[2] / 2f
         ic.translationY = cy - rIcon[3] / 2f
-        c.alpha = ((1 - g) / .25f).coerceAtMost(1f)
+        c.background.alpha = ((((1 - g) / .25f).coerceAtMost(1f)) * 255).toInt()
         homeFx(1 - g)
     }
 
@@ -625,6 +647,8 @@ class Main : Activity() {
         card?.let { frame.removeView(it) }
         blurV?.let { frame.removeView(it) }
         blurV = null
+        srcV?.alpha = 1f
+        srcV = null
         card = null
         cardIcon = null
         homeFx(0f)
