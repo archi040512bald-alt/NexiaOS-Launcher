@@ -468,7 +468,7 @@ class Cfg : Activity() {
         )
         val acts = listOf<() -> Unit>(
             { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
-            { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
+            { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { startActivity(Intent(this, Bak::class.java)) },
             { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             { startActivity(Intent(this, Icn::class.java)) }
         )
