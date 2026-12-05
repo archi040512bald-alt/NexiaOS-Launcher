@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -22,30 +23,38 @@ import android.widget.TextView
 @Suppress("DEPRECATION")
 class Dok : Activity() {
 
-    private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
     private val sp by lazy { getSharedPreferences("p", 0) }
 
     private class Item(val label: String, val pkg: String, val ri: ResolveInfo?)
 
-    private fun hdr(t: String) = TextView(this).apply {
+    private fun hdr(t: String): TextView = TextView(this).apply {
         text = t
         textSize = 14f
         setTextColor(0xFF8E8E93.toInt())
         setPadding(17.dp(), 20.dp(), 0, 8.dp())
     }
 
-    private fun cardBg() = GradientDrawable().apply {
+    private fun cardBg(): GradientDrawable = GradientDrawable().apply {
         setColor(0xFF1F1F21.toInt())
         cornerRadius = 28.dp().toFloat()
     }
 
-    private fun card() = LinearLayout(this).apply {
+    private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = cardBg()
         clipToOutline = true
     }
 
-    private fun slider(title: String, key: String, lo: Int, hi: Int, def: Int, step: Int, fmt: (Int) -> String): LinearLayout {
+    private fun slider(
+        title: String,
+        key: String,
+        lo: Int,
+        hi: Int,
+        def: Int,
+        step: Int,
+        fmt: (Int) -> String
+    ): LinearLayout {
         val cur = sp.getInt(key, def)
         val vt = TextView(this).apply {
             text = fmt(cur)
@@ -107,14 +116,18 @@ class Dok : Activity() {
         }
     }
 
-    // выбор приложения для слота дока
+    // Выбор приложения для слота дока
     private fun choose(slot: Int, done: (String) -> Unit) {
         val pm = packageManager
-        val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val list = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            0
+        )
             .filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
             .map { Item(it.loadLabel(pm).toString(), it.activityInfo.packageName, it) }
             .sortedBy { it.label.lowercase() }
+
         val items = listOf(Item(L.t("— Пусто —"), "", null)) + list
         val ad = object : ArrayAdapter<Item>(this, 0, items) {
             override fun getView(pos: Int, v: View?, p: ViewGroup): View {
@@ -122,8 +135,10 @@ class Dok : Activity() {
                 return LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(20.dp(), 10.dp(), 20.dp(), 10.dp())
-                    addView(ImageView(context).apply { setImageDrawable(x.ri?.loadIcon(pm)) },
-                        LinearLayout.LayoutParams(36.dp(), 36.dp()))
+                    addView(
+                        ImageView(context).apply { setImageDrawable(x.ri?.loadIcon(pm)) },
+                        LinearLayout.LayoutParams(36.dp(), 36.dp())
+                    )
                     addView(TextView(context).apply {
                         text = x.label
                         textSize = 17f
@@ -171,21 +186,22 @@ class Dok : Activity() {
             addView(slider(L.t("Подложка"), "dt", 0, 100, 22, 5) { "$it%" })
         }, LinearLayout.LayoutParams(-1, -2))
 
-        // --- слоты ---
+        // --- Слоты ---
         col.addView(hdr(L.t("Приложения в доке")))
-        val slots = Ik.dock(sp, pm).toMutableList()
+        val slots: MutableList<String> = Ik.dock(sp, pm).toMutableList()
         val icons = ArrayList<ImageView>()
         val names = ArrayList<TextView>()
 
         fun show(i: Int) {
-            val pk = slots[i]
+            val pk: String = slots.getOrElse(i) { "" }
             var label = L.t("Пусто")
-            var icon: android.graphics.drawable.Drawable? = null
+            var icon: Drawable? = null
             if (pk.isNotEmpty()) {
                 try {
-                    label = pm.getApplicationInfo(pk, 0).loadLabel(pm).toString()
-                    icon = pm.getApplicationIcon(pk)
-                } catch (e: Exception) {
+                    val appInfo = pm.getApplicationInfo(pk, 0)
+                    label = appInfo.loadLabel(pm).toString()
+                    icon = pm.getApplicationIcon(appInfo)
+                } catch (_: Exception) {
                     label = pk
                 }
             }
@@ -227,9 +243,11 @@ class Dok : Activity() {
                     })
                     setOnClickListener {
                         choose(i) { pk ->
-                            slots[i] = pk
-                            sp.edit().putString("dk", slots.joinToString(",")).apply()
-                            show(i)
+                            if (i < slots.size) {
+                                slots[i] = pk
+                                sp.edit().putString("dk", slots.joinToString(",")).apply()
+                                show(i)
+                            }
                         }
                     }
                 }, LinearLayout.LayoutParams(-1, -2))
@@ -238,28 +256,27 @@ class Dok : Activity() {
         }, LinearLayout.LayoutParams(-1, -2))
 
         col.addView(TextView(this).apply {
-            text = L.t("Сбросить по умолчанию")
-            textSize = 18f
-            setTextColor(0xFF4A86FF.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 22.dp(), 0, 22.dp())
-            background = cardBg()
-            setOnClickListener {
-                sp.edit().remove("dn").remove("dt").remove("dk").apply()
-                recreate()
-            }
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.dp() })
-
-        setContentView(ScrollView(this).apply {
-            addView(col)
-            setBackgroundColor(Color.BLACK)
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
-            setOnApplyWindowInsetsListener { v, i ->
-                v.setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom)
-                i
-            }
-        })
-    }
+text = L.t("Сбросить по умолчанию")
+textSize = 18f
+setTextColor(0xFF4A86FF.toInt())
+gravity = Gravity.CENTER
+setPadding(0, 22.dp(), 0, 22.dp())
+background = cardBg()
+setOnClickListener {
+sp.edit().remove("dn").remove("dt").remove("dk").apply()
+recreate()
+}
+}, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.dp() })
+setContentView(ScrollView(this).apply {
+addView(col)
+setBackgroundColor(Color.BLACK)
+overScrollMode = View.OVER_SCROLL_NEVER
+isVerticalScrollBarEnabled = false
+clipToPadding = false
+setOnApplyWindowInsetsListener { v, i ->
+v.setPadding(0, i.systemWindowInsetTop, 0, i.systemWindowInsetBottom)
+i
+}
+})
+}
 }
