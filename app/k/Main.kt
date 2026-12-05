@@ -44,6 +44,7 @@ import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.view.ViewOutlineProvider
 import android.view.animation.PathInterpolator
+import android.view.animation.LinearInterpolator
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -203,6 +204,7 @@ class Main : Activity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         })
+        Shz.start()
         load()
     }
 
@@ -232,7 +234,7 @@ class Main : Activity() {
             when {
                 dt > 120_000 -> removeCard()
                 // приложение реально было на экране (лаунчер останавливался) -> сворачиваем
-                gone -> { gone = false; collapse(60) }
+                gone -> { gone = false; collapse(0, true) }
                 // запуск не удался: через 2 с карточка сворачивается сама
                 dt > 2000 -> collapse(0)
                 // иначе это ложный onResume посреди запуска — не трогаем карточку
@@ -455,11 +457,77 @@ class Main : Activity() {
         go(0f, 1f, ms(520), 0, iosEase) {}
     }
 
-    private fun collapse(delay: Long) {
+    private fun collapse(delay: Long, fly: Boolean = false) {
         if (card == null) return
         cardAnim?.cancel()
+        if (fly) { flyBack(delay); return }
         place(1f)
         go(1f, 0f, ms(460), delay, iosEase) { removeCard() }
+    }
+
+    // ---------- возврат: окно отпускается там, где ушёл палец, и летит по дуге в иконку ----------
+
+    private var fx = -1f   // точка отпускания, доля ширины (-1 = неизвестно)
+    private var fy = -1f
+
+    private fun flyBack(delay: Long) {
+        val fresh = SystemClock.uptimeMillis() - Shz.upT < 2500 && Shz.upX >= 0f
+        fx = if (fresh) Shz.upX else -1f
+        fy = if (fresh) Shz.upY else -1f
+        placeFly(0f)
+        cardAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms(560)
+            startDelay = delay
+            interpolator = LinearInterpolator()
+            addUpdateListener { placeFly(it.animatedValue as Float) }
+            addListener(object : AnimatorListenerAdapter() {
+                var off = false
+                override fun onAnimationCancel(a: Animator) { off = true }
+                override fun onAnimationEnd(a: Animator) { if (!off) removeCard() }
+            })
+            start()
+        }
+    }
+
+    // фаза 1 (0..0,22): окно из полноэкранного уменьшается до «окна под пальцем»
+    // фаза 2: окно летит из этой точки в иконку по квадратичной дуге
+    private fun placeFly(u: Float) {
+        val c = card ?: return
+        val ic = cardIcon ?: return
+        val fw = frame.width.toFloat()
+        val fh = frame.height.toFloat()
+        val sw = fw * .56f
+        val sh = fh * .56f
+        val sx = (if (fx >= 0f) fx * fw else fw / 2).coerceIn(sw / 2, fw - sw / 2)
+        val sy = (if (fy >= 0f) fy * fh else fh * .62f).coerceIn(sh / 2, fh - sh / 2)
+        val ix = rIcon[0] + rIcon[2] / 2f
+        val iy = rIcon[1] + rIcon[3] / 2f
+        val cx: Float; val cy: Float; val w: Float; val h: Float; val g: Float
+        if (u < .22f) {
+            val e = 1f - (1f - u / .22f).pow(3)
+            cx = fw / 2 + (sx - fw / 2) * e; cy = fh / 2 + (sy - fh / 2) * e
+            w = fw + (sw - fw) * e; h = fh + (sh - fh) * e
+            g = .3f * e
+        } else {
+            val e = iosEase.getInterpolation((u - .22f) / .78f)
+            val q = 1f - e
+            val p1x = sx + (ix - sx) * .25f
+            val p1y = sy + (iy - sy) * .55f
+            cx = q * q * sx + 2 * q * e * p1x + e * e * ix
+            cy = q * q * sy + 2 * q * e * p1y + e * e * iy
+            w = sw + (rIcon[2] - sw) * e; h = sh + (rIcon[3] - sh) * e
+            g = .3f + .7f * e
+        }
+        clipR.set((cx - w / 2).toInt(), (cy - h / 2).toInt(), (cx + w / 2).toInt(), (cy + h / 2).toInt())
+        clipRad = ((44.dp() * (1 - g)) + rIcon[2] * .22f * g) * rad
+        c.invalidateOutline()
+        val sc = 1f + (40.dp() / rIcon[2].toFloat()) * (1 - g)
+        ic.scaleX = sc
+        ic.scaleY = sc
+        ic.translationX = cx - rIcon[2] / 2f
+        ic.translationY = cy - rIcon[3] / 2f
+        c.alpha = ((1 - g) / .25f).coerceAtMost(1f)
+        homeFx(1 - g)
     }
 
     // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
