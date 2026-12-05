@@ -245,7 +245,7 @@ class Cfg : Activity() {
 
     // ---------- действия ----------
 
-    private fun soon() = Toast.makeText(this, "Скоро", Toast.LENGTH_SHORT).show()
+    private fun soon() = Toast.makeText(this, L.t("Скоро"), Toast.LENGTH_SHORT).show()
 
     private fun sys(a: String) {
         try {
@@ -258,8 +258,8 @@ class Cfg : Activity() {
     private fun about() {
         val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("О лаунчере")
-            .setMessage("Лаунчер L\nВерсия $v")
+            .setTitle(L.t("О лаунчере"))
+            .setMessage("${L.t("Лаунчер L")}\n${L.t("Версия")} $v")
             .setPositiveButton("OK", null)
             .show()
     }
@@ -285,6 +285,13 @@ class Cfg : Activity() {
         setOnClickListener { f() }
     }
 
+    private val lv = L.ver
+
+    override fun onResume() {
+        super.onResume()
+        if (lv != L.ver) recreate()
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -297,7 +304,7 @@ class Cfg : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "Настройки"
+            text = L.t("Настройки")
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 14.dp())
@@ -305,7 +312,7 @@ class Cfg : Activity() {
 
         // поиск
         val et = EditText(this).apply {
-            hint = "Поиск настроек"
+            hint = L.t("Поиск настроек")
             setHintTextColor(0xFF8A8A8E.toInt())
             setTextColor(Color.WHITE)
             textSize = 18f
@@ -324,14 +331,14 @@ class Cfg : Activity() {
         }, LinearLayout.LayoutParams(-1, 50.dp()).apply { bottomMargin = 22.dp() })
 
         val titles = listOf(
-            "Внешний вид и персонализация", "Меню приложений и Док-бар", "Анимации", "Умные функции и виджеты",
-            "Конфиденциальность и безопасность", "Система и резервное копирование",
-            "О лаунчере", "Язык", "О телефоне", "Иконки"
+            L.t("Внешний вид и персонализация"), L.t("Меню приложений и Док-бар"), L.t("Анимации"), L.t("Умные функции и виджеты"),
+            L.t("Конфиденциальность и безопасность"), L.t("Система и резервное копирование"),
+            L.t("О лаунчере"), L.t("Язык"), L.t("О телефоне"), L.t("Иконки")
         )
         val acts = listOf<() -> Unit>(
             { soon() }, { startActivity(Intent(this, Dok::class.java)) }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
-            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { startActivity(Intent(this, Tel::class.java)) },
+            { about() }, { startActivity(Intent(this, Lng::class.java)) }, { startActivity(Intent(this, Tel::class.java)) },
             { startActivity(Intent(this, Icn::class.java)) }
         )
         val groups = listOf(listOf(0, 1, 9, 2, 3), listOf(4, 5), listOf(6, 7, 8))
