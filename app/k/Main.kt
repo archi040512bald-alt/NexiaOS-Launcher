@@ -74,6 +74,7 @@ class Main : Activity() {
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
     private lateinit var dots: LinearLayout
+    private lateinit var dock: LinearLayout
     private val bg = Executors.newSingleThreadExecutor()
     private val sp by lazy { getSharedPreferences("p", 0) }
 
@@ -85,7 +86,8 @@ class Main : Activity() {
 
     // настройки анимаций (экран «Анимации»)
     private fun ikey() = "${sp.getInt("is", 52)}/${sp.getInt("ts", 11)}/${sp.getInt("tl", 1)}/" +
-            "${sp.getInt("sh", 0)}/${sp.getString("pk", "")}"
+            "${sp.getInt("sh", 0)}/${sp.getString("pk", "")}/" +
+            "${sp.getInt("dn", 1)}/${sp.getInt("dt", 22)}/${sp.getString("dk", "")}"
 
     private fun ap() = sp.getInt("ap", 150)                  // пауза перед запуском, мс
     private fun ar() = sp.getInt("ar", 100) / 100f           // множитель скругления
@@ -143,6 +145,11 @@ class Main : Activity() {
             })
         }
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        dock = LinearLayout(this).apply {
+            visibility = View.GONE
+            gravity = Gravity.CENTER
+            setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
+        }
 
         // верхняя панель: «Готово»
         hd = LinearLayout(this).apply {
@@ -184,6 +191,7 @@ class Main : Activity() {
             addView(hd, LinearLayout.LayoutParams(-1, 56.dp()))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dots, LinearLayout.LayoutParams(-1, 28.dp()))
+            addView(dock, LinearLayout.LayoutParams(-1, -2).apply { setMargins(14.dp(), 0, 14.dp(), 6.dp()) })
             addView(bar, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 v.setPadding(0, i.systemWindowInsetTop + 8.dp(), 0, i.systemWindowInsetBottom + 8.dp())
@@ -265,6 +273,44 @@ class Main : Activity() {
         apps = if (edit) all else all.filter { it.pkg !in hidden }
         pager.adapter!!.notifyDataSetChanged()
         buildDots()
+        buildDock()
+    }
+
+    // ---------- док ----------
+
+    private fun buildDock() {
+        dock.removeAllViews()
+        if (sp.getInt("dn", 1) != 1 || edit) {
+            dock.visibility = View.GONE
+            return
+        }
+        val alpha = sp.getInt("dt", 22) * 255 / 100
+        dock.background = GradientDrawable().apply {
+            setColor((alpha shl 24) or 0xFFFFFF)
+            cornerRadius = 30.dp().toFloat()
+        }
+        val sz = sp.getInt("is", 52).dp()
+        for (pk in Ik.dock(sp, packageManager)) {
+            val a = all.firstOrNull { it.pkg == pk }
+            val cell = FrameLayout(this)
+            if (a != null) {
+                val img = ImageView(this).apply {
+                    setImageDrawable(a.icon)
+                    setOnClickListener { launch(a, this) }
+                    setOnLongClickListener { info(a); true }
+                    setOnTouchListener { v, e ->
+                        when (e.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> v.animate().scaleX(.88f).scaleY(.88f).setStartDelay(0).setDuration(100).start()
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(100).start()
+                        }
+                        false
+                    }
+                }
+                cell.addView(img, FrameLayout.LayoutParams(sz, sz, Gravity.CENTER))
+            }
+            dock.addView(cell, LinearLayout.LayoutParams(0, sz + 12.dp(), 1f))
+        }
+        dock.visibility = View.VISIBLE
     }
 
     // ---------- данные ----------
