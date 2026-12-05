@@ -39,6 +39,14 @@ class Lng : Activity() {
         "zh" to "中文", "ja" to "日本語", "ko" to "한국어", "ar" to "العربية", "hi" to "हिन्दी"
     )
 
+    // барабан: язык системы строго по центру, сверху и снизу поровну
+    private val half by lazy { (langs.size - 1) / 2 }
+    private val order by lazy {
+        val sys = langs[sysIdx()]
+        val rest = langs.filter { it.first != sys.first }
+        rest.take(half) + sys + rest.drop(half)
+    }
+
     // язык системы (если его нет в списке — English)
     private fun sysIdx(): Int {
         val l = Locale.getDefault().language
@@ -188,6 +196,7 @@ class Lng : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Tr.init(this)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -201,7 +210,7 @@ class Lng : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             addView(BackBtn(context).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(46.dp(), 46.dp()))
             addView(TextView(context).apply {
-                text = "Язык"
+                text = tr("Язык")
                 textSize = 25f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
@@ -214,25 +223,26 @@ class Lng : Activity() {
         val l = Locale.getDefault().language
         val known = langs.any { it.first == l }
         col.addView(TextView(this).apply {
-            text = "Язык системы: " + (if (known) langs[sysIdx()].second else Locale.getDefault().displayLanguage)
+            text = tr("Язык системы") + ": " + (if (known) langs[sysIdx()].second else Locale.getDefault().displayLanguage)
             textSize = 15f
             setTextColor(0xFF8E8E93.toInt())
             setPadding(6.dp(), 0, 6.dp(), 0)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.dp() })
 
-        val wheel = Wheel(langs.map { it.second })
+        val wheel = Wheel(order.map { it.second })
         val saved = sp.getString("lang", null)
-        val start = langs.indexOfFirst { it.first == saved }.let { if (it >= 0) it else sysIdx() }
+        val start = order.indexOfFirst { it.first == saved }.let { if (it >= 0) it else half }
         wheel.jump(start)
         wheel.onPick = { i ->
             // выбор совпал с системным — значит «как в системе»
-            if (i == sysIdx()) sp.edit().remove("lang").apply()
-            else sp.edit().putString("lang", langs[i].first).apply()
+            if (i == half) sp.edit().remove("lang").apply()
+            else sp.edit().putString("lang", order[i].first).apply()
+            if (Tr.want(this) != Tr.code) { Tr.reload(this); window.decorView.post { recreate() } }
         }
         col.addView(wheel, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = 8.dp() })
 
         col.addView(TextView(this).apply {
-            text = "Как в системе"
+            text = tr("Как в системе")
             textSize = 18f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(0xFF4A86FF.toInt())
@@ -242,7 +252,7 @@ class Lng : Activity() {
                 setColor(0xFF1F1F21.toInt())
                 cornerRadius = 28.dp().toFloat()
             }
-            setOnClickListener { wheel.go(sysIdx()) }
+            setOnClickListener { wheel.go(half) }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10.dp() })
 
         col.setOnApplyWindowInsetsListener { v, i ->
