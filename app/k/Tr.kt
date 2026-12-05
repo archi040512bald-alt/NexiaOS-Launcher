@@ -9,7 +9,7 @@ object Tr {
 
     private val sup = listOf("ru","en","uk","be","kk","de","fr","es","it","pt","tr","pl","zh","ja","ko","ar","hi")
 
-    fun want(c: Context): String {
+    private fun want(c: Context): String {
         val s = c.getSharedPreferences("p", 0).getString("lang", null)
         if (s != null && s in sup) return s
         val l = Locale.getDefault().language
@@ -94,7 +94,8 @@ object Tr {
         "Ограничение отправки данных о работе устройства и аналитики",
         "Выбрать",
         "Спрятать выбранные приложения с домашнего экрана и меню",
-        "Управление доступом к камере, микрофону, контактам и геопозиции"
+        "Управление доступом к камере, микрофону, контактам и геопозиции",
+        "Экран блокировки"
     )
 
     private val DATA: Map<String, List<String>> = mapOf(
@@ -161,7 +162,8 @@ object Tr {
             "Limits sending of device activity data and analytics",
             "Select",
             "Hide selected apps from the home screen and menu",
-            "Manage access to camera, microphone, contacts and location"
+            "Manage access to camera, microphone, contacts and location",
+            "Lock screen"
         ),
         "uk" to listOf(
             "Анімації",
@@ -226,7 +228,8 @@ object Tr {
             "Обмеження надсилання даних про роботу пристрою та аналітики",
             "Обрати",
             "Сховати вибрані застосунки з головного екрана та меню",
-            "Керування доступом до камери, мікрофона, контактів і геопозиції"
+            "Керування доступом до камери, мікрофона, контактів і геопозиції",
+            "Екран блокування"
         ),
         "be" to listOf(
             "Анімацыі",
@@ -291,7 +294,8 @@ object Tr {
             "Абмежаванне адпраўкі даных пра працу прылады і аналітыкі",
             "Выбраць",
             "Схаваць выбраныя праграмы з галоўнага экрана і меню",
-            "Кіраванне доступам да камеры, мікрафона, кантактаў і геапазіцыі"
+            "Кіраванне доступам да камеры, мікрафона, кантактаў і геапазіцыі",
+            "Экран блакіроўкі"
         ),
         "kk" to listOf(
             "Анимациялар",
@@ -356,7 +360,8 @@ object Tr {
             "Құрылғы жұмысы туралы деректер мен аналитиканы жіберуді шектеу",
             "Таңдау",
             "Таңдалған қолданбаларды басты экраннан және мәзірден жасыру",
-            "Камераға, микрофонға, контактілерге және геолокацияға қолжетімділікті басқару"
+            "Камераға, микрофонға, контактілерге және геолокацияға қолжетімділікті басқару",
+            "Құлыптау экраны"
         ),
         "de" to listOf(
             "Animationen",
@@ -421,7 +426,8 @@ object Tr {
             "Begrenzt das Senden von Gerätenutzungsdaten und Analysen",
             "Auswählen",
             "Ausgewählte Apps vom Startbildschirm und aus dem Menü ausblenden",
-            "Zugriff auf Kamera, Mikrofon, Kontakte und Standort verwalten"
+            "Zugriff auf Kamera, Mikrofon, Kontakte und Standort verwalten",
+            "Sperrbildschirm"
         ),
         "fr" to listOf(
             "Animations",
@@ -486,7 +492,8 @@ object Tr {
             "Limite l’envoi des données d’activité de l’appareil et des analyses",
             "Choisir",
             "Masquer les applications choisies de l’écran d’accueil et du menu",
-            "Gérer l’accès à l’appareil photo, au microphone, aux contacts et à la position"
+            "Gérer l’accès à l’appareil photo, au microphone, aux contacts et à la position",
+            "Écran de verrouillage"
         ),
         "es" to listOf(
             "Animaciones",
@@ -551,7 +558,8 @@ object Tr {
             "Limita el envío de datos de actividad del dispositivo y analíticas",
             "Elegir",
             "Ocultar las apps elegidas de la pantalla de inicio y del menú",
-            "Gestiona el acceso a la cámara, el micrófono, los contactos y la ubicación"
+            "Gestiona el acceso a la cámara, el micrófono, los contactos y la ubicación",
+            "Pantalla de bloqueo"
         ),
         "it" to listOf(
             "Animazioni",
@@ -616,7 +624,8 @@ object Tr {
             "Limita l’invio dei dati sull’attività del dispositivo e delle analisi",
             "Scegli",
             "Nascondi le app scelte dalla schermata Home e dal menu",
-            "Gestisci l’accesso a fotocamera, microfono, contatti e posizione"
+            "Gestisci l’accesso a fotocamera, microfono, contatti e posizione",
+            "Schermata di blocco"
         ),
         "pt" to listOf(
             "Animações",
@@ -681,7 +690,8 @@ object Tr {
             "Limita o envio de dados de atividade do dispositivo e análises",
             "Escolher",
             "Ocultar os apps escolhidos da tela inicial e do menu",
-            "Gerencie o acesso à câmera, ao microfone, aos contatos e à localização"
+            "Gerencie o acesso à câmera, ao microfone, aos contatos e à localização",
+            "Tela de bloqueio"
         ),
         "tr" to listOf(
             "Animasyonlar",
@@ -746,7 +756,8 @@ object Tr {
             "Cihaz etkinliği verileri ile analizlerin gönderilmesini sınırlar",
             "Seç",
             "Seçilen uygulamaları ana ekrandan ve menüden gizle",
-            "Kamera, mikrofon, kişiler ve konum erişimini yönet"
+            "Kamera, mikrofon, kişiler ve konum erişimini yönet",
+            "Kilit ekranı"
         ),
         "pl" to listOf(
             "Animacje",
@@ -811,7 +822,8 @@ object Tr {
             "Ogranicza wysyłanie danych o pracy urządzenia i analityki",
             "Wybierz",
             "Ukryj wybrane aplikacje z ekranu głównego i menu",
-            "Zarządzanie dostępem do aparatu, mikrofonu, kontaktów i lokalizacji"
+            "Zarządzanie dostępem do aparatu, mikrofonu, kontaktów i lokalizacji",
+            "Ekran blokady"
         ),
         "zh" to listOf(
             "动画",
@@ -876,7 +888,8 @@ object Tr {
             "限制发送设备运行数据和分析数据",
             "选择",
             "从主屏幕和菜单中隐藏所选应用",
-            "管理对相机、麦克风、通讯录和位置信息的访问"
+            "管理对相机、麦克风、通讯录和位置信息的访问",
+            "锁屏"
         ),
         "ja" to listOf(
             "アニメーション",
@@ -941,7 +954,8 @@ object Tr {
             "端末の動作データと分析データの送信を制限します",
             "選択",
             "選んだアプリをホーム画面とメニューから隠す",
-            "カメラ、マイク、連絡先、位置情報へのアクセスを管理"
+            "カメラ、マイク、連絡先、位置情報へのアクセスを管理",
+            "ロック画面"
         ),
         "ko" to listOf(
             "애니메이션",
@@ -1006,7 +1020,8 @@ object Tr {
             "기기 사용 데이터 및 분석 데이터 전송을 제한합니다",
             "선택",
             "선택한 앱을 홈 화면과 메뉴에서 숨기기",
-            "카메라, 마이크, 연락처, 위치 접근 관리"
+            "카메라, 마이크, 연락처, 위치 접근 관리",
+            "잠금 화면"
         ),
         "ar" to listOf(
             "الرسوم المتحركة",
@@ -1071,7 +1086,8 @@ object Tr {
             "تقييد إرسال بيانات نشاط الجهاز والتحليلات",
             "اختيار",
             "إخفاء التطبيقات المحددة من الشاشة الرئيسية والقائمة",
-            "إدارة الوصول إلى الكاميرا والميكروفون وجهات الاتصال والموقع"
+            "إدارة الوصول إلى الكاميرا والميكروفون وجهات الاتصال والموقع",
+            "شاشة القفل"
         ),
         "hi" to listOf(
             "एनिमेशन",
@@ -1136,7 +1152,8 @@ object Tr {
             "डिवाइस की गतिविधि और विश्लेषण डेटा भेजना सीमित करता है",
             "चुनें",
             "चुने गए ऐप्स को होम स्क्रीन और मेनू से छिपाएँ",
-            "कैमरा, माइक्रोफ़ोन, संपर्क और स्थान तक पहुँच प्रबंधित करें"
+            "कैमरा, माइक्रोफ़ोन, संपर्क और स्थान तक पहुँच प्रबंधित करें",
+            "लॉक स्क्रीन"
         )
     )
 }
