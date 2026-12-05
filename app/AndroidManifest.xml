@@ -77,5 +77,16 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/D" />
+        <activity
+            android:name="x.Lck"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
+
+        <activity
+            android:name="x.Lcs"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/T" />
     </application>
 </manifest>
