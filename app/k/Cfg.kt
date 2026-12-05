@@ -1,7 +1,7 @@
 package x
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -21,6 +22,8 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -32,6 +35,10 @@ import kotlin.math.sin
 
 @Suppress("DEPRECATION")
 class Cfg : Activity() {
+
+    private val VER by lazy {
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+    }
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
@@ -245,7 +252,7 @@ class Cfg : Activity() {
 
     // ---------- действия ----------
 
-    private fun soon() = Toast.makeText(this, L.t("Скоро"), Toast.LENGTH_SHORT).show()
+    private fun soon() = Toast.makeText(this, "Скоро", Toast.LENGTH_SHORT).show()
 
     private fun sys(a: String) {
         try {
@@ -256,12 +263,143 @@ class Cfg : Activity() {
     }
 
     private fun about() {
-        val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(L.t("О лаунчере"))
-            .setMessage("${L.t("Лаунчер L")}\n${L.t("Версия")} $v")
-            .setPositiveButton("OK", null)
-            .show()
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24.dp(), 30.dp(), 24.dp(), 22.dp())
+            background = GradientDrawable().apply {
+                setColor(0xFF1C1C1E.toInt())
+                cornerRadius = 30.dp().toFloat()
+                setStroke(1.dp(), 0x26FFFFFF)
+            }
+        }
+
+        card.addView(AboutIco(0), LinearLayout.LayoutParams(84.dp(), 84.dp()).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
+
+        card.addView(TextView(this).apply {
+            text = "О лаунчере"
+            textSize = 30f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, 18.dp(), 0, 18.dp())
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        card.addView(View(this).apply { setBackgroundColor(0x24FFFFFF) }, LinearLayout.LayoutParams(-1, 1.dp()))
+
+        fun line(k: Int, t: String) {
+            card.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(2.dp(), 9.dp(), 0, 9.dp())
+                addView(AboutIco(k), LinearLayout.LayoutParams(24.dp(), 24.dp()))
+                addView(TextView(context).apply {
+                    text = t
+                    textSize = 18f
+                    setTextColor(0xFFE4E4E7.toInt())
+                    setPadding(16.dp(), 0, 0, 0)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2).apply { if (k == 1) topMargin = 12.dp() })
+        }
+        line(1, "Разработчик: Vexia Labs (by Vexio01)")
+        line(2, "Версия: $VER")
+        line(3, "Платформа: Android")
+
+        card.addView(TextView(this).apply {
+            text = "OK"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            setPadding(34.dp(), 15.dp(), 34.dp(), 15.dp())
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 40.dp().toFloat() }
+            setOnClickListener { d.dismiss() }
+        }, LinearLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.END
+            topMargin = 16.dp()
+        })
+
+        d.setContentView(card)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.45f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                val a = attributes
+                a.blurBehindRadius = 40
+                attributes = a
+            }
+        }
+        d.show()
+    }
+
+    // иконки диалога «О лаунчере»: 0 — иконка лаунчера, 1 — код, 2 — инфо, 3 — android
+    inner class AboutIco(val k: Int) : View(this@Cfg) {
+        override fun onDraw(c: Canvas) {
+            val f = Paint(Paint.ANTI_ALIAS_FLAG)
+            val s = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            if (k == 0) {
+                val w = width.toFloat()
+                f.shader = LinearGradient(
+                    0f, 0f, w, w,
+                    intArrayOf(0xFFFF8F3A.toInt(), 0xFFE2587C.toInt(), 0xFF7F5AF0.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+                )
+                c.drawRoundRect(0f, 0f, w, w, w * 0.27f, w * 0.27f, f)
+                f.shader = null
+                c.save()
+                c.scale(w / 100f, w / 100f)
+                f.color = Color.WHITE
+                s.color = Color.WHITE
+                s.strokeWidth = 7f
+                val roof = Path().apply { moveTo(50f, 24f); lineTo(82f, 50f); lineTo(18f, 50f); close() }
+                c.drawPath(roof, f)
+                c.drawPath(roof, s)
+                c.drawRoundRect(26f, 48f, 74f, 77f, 6f, 6f, f)
+                f.color = 0xFF8B4DE8.toInt()
+                c.drawCircle(50f, 53f, 3.8f, f)
+                c.drawRoundRect(46.6f, 60f, 53.4f, 72f, 3.4f, 3.4f, f)
+                c.restore()
+                return
+            }
+            c.scale(width / 24f, width / 24f)
+            f.color = 0xFFD2D2D6.toInt()
+            s.color = 0xFFD2D2D6.toInt()
+            s.strokeWidth = 2f
+            when (k) {
+                1 -> {
+                    c.drawPath(Path().apply { moveTo(9f, 7f); lineTo(4f, 12f); lineTo(9f, 17f) }, s)
+                    c.drawPath(Path().apply { moveTo(15f, 7f); lineTo(20f, 12f); lineTo(15f, 17f) }, s)
+                }
+                2 -> {
+                    c.drawCircle(12f, 12f, 9f, s)
+                    c.drawCircle(12f, 7.8f, 1.3f, f)
+                    c.drawLine(12f, 11f, 12f, 17f, s)
+                }
+                3 -> {
+                    c.drawArc(RectF(6f, 5f, 18f, 17f), 180f, 180f, true, f)
+                    c.drawRoundRect(6f, 10f, 18f, 18.5f, 1.5f, 1.5f, f)
+                    c.drawRoundRect(3f, 10.5f, 5f, 16f, 1f, 1f, f)
+                    c.drawRoundRect(19f, 10.5f, 21f, 16f, 1f, 1f, f)
+                    c.drawRoundRect(8.5f, 17f, 10.5f, 21f, 1f, 1f, f)
+                    c.drawRoundRect(13.5f, 17f, 15.5f, 21f, 1f, 1f, f)
+                    s.strokeWidth = 1.2f
+                    c.drawLine(8f, 3.8f, 9.4f, 6f, s)
+                    c.drawLine(16f, 3.8f, 14.6f, 6f, s)
+                    f.color = 0xFF1C1C1E.toInt()
+                    c.drawCircle(9.6f, 8.6f, 0.9f, f)
+                    c.drawCircle(14.4f, 8.6f, 0.9f, f)
+                }
+            }
+        }
     }
 
     // ---------- интерфейс ----------
@@ -285,13 +423,6 @@ class Cfg : Activity() {
         setOnClickListener { f() }
     }
 
-    private val lv = L.ver
-
-    override fun onResume() {
-        super.onResume()
-        if (lv != L.ver) recreate()
-    }
-
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -304,7 +435,7 @@ class Cfg : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = L.t("Настройки")
+            text = "Настройки"
             textSize = 36f
             setTextColor(Color.WHITE)
             setPadding(17.dp(), 12.dp(), 0, 14.dp())
@@ -312,7 +443,7 @@ class Cfg : Activity() {
 
         // поиск
         val et = EditText(this).apply {
-            hint = L.t("Поиск настроек")
+            hint = "Поиск настроек"
             setHintTextColor(0xFF8A8A8E.toInt())
             setTextColor(Color.WHITE)
             textSize = 18f
@@ -331,14 +462,14 @@ class Cfg : Activity() {
         }, LinearLayout.LayoutParams(-1, 50.dp()).apply { bottomMargin = 22.dp() })
 
         val titles = listOf(
-            L.t("Внешний вид и персонализация"), L.t("Меню приложений и Док-бар"), L.t("Анимации"), L.t("Умные функции и виджеты"),
-            L.t("Конфиденциальность и безопасность"), L.t("Система и резервное копирование"),
-            L.t("О лаунчере"), L.t("Язык"), L.t("О телефоне"), L.t("Иконки")
+            "Внешний вид и персонализация", "Меню приложений и Док-бар", "Анимации", "Умные функции и виджеты",
+            "Конфиденциальность и безопасность", "Система и резервное копирование",
+            "О лаунчере", "Язык", "О телефоне", "Иконки"
         )
         val acts = listOf<() -> Unit>(
-            { soon() }, { startActivity(Intent(this, Dok::class.java)) }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
+            { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { sys(Settings.ACTION_PRIVACY_SETTINGS) }, { sys(Settings.ACTION_SETTINGS) },
-            { about() }, { startActivity(Intent(this, Lng::class.java)) }, { startActivity(Intent(this, Tel::class.java)) },
+            { about() }, { sys(Settings.ACTION_LOCALE_SETTINGS) }, { sys(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             { startActivity(Intent(this, Icn::class.java)) }
         )
         val groups = listOf(listOf(0, 1, 9, 2, 3), listOf(4, 5), listOf(6, 7, 8))
