@@ -111,7 +111,14 @@ object Tr {
         "Жест / Полоса",
         "Солнечно",
         "Встреча",
-        "Сейчас играет"
+        "Сейчас играет",
+        "Поверх других окон",
+        "Нужно, чтобы запускать экран блокировки",
+        "Доступ к уведомлениям",
+        "Нужен для счётчика уведомлений и плеера",
+        "Включено",
+        "Выключено",
+        "Разрешите показ поверх других окон"
     )
 
     private val DATA: Map<String, List<String>> = mapOf(
@@ -195,7 +202,14 @@ object Tr {
             "Gesture / Bar",
             "Sunny",
             "Meeting",
-            "Now playing"
+            "Now playing",
+            "Display over other apps",
+            "Needed to launch the lock screen",
+            "Notification access",
+            "Needed for the notification counter and player",
+            "On",
+            "Off",
+            "Allow display over other apps"
         ),
         "uk" to listOf(
             "Анімації",
@@ -277,7 +291,14 @@ object Tr {
             "Жест / Смуга",
             "Сонячно",
             "Зустріч",
-            "Зараз грає"
+            "Зараз грає",
+            "Поверх інших вікон",
+            "Потрібно для запуску екрана блокування",
+            "Доступ до сповіщень",
+            "Потрібен для лічильника сповіщень і плеєра",
+            "Увімкнено",
+            "Вимкнено",
+            "Дозвольте показ поверх інших вікон"
         ),
         "be" to listOf(
             "Анімацыі",
@@ -359,7 +380,14 @@ object Tr {
             "Жэст / Паласа",
             "Сонечна",
             "Сустрэча",
-            "Зараз іграе"
+            "Зараз іграе",
+            "Паверх іншых вокнаў",
+            "Патрэбна для запуску экрана блакіроўкі",
+            "Доступ да апавяшчэнняў",
+            "Патрэбны для лічыльніка апавяшчэнняў і плэера",
+            "Уключана",
+            "Выключана",
+            "Дазвольце паказ паверх іншых вокнаў"
         ),
         "kk" to listOf(
             "Анимациялар",
@@ -441,7 +469,14 @@ object Tr {
             "Ым / Жолақ",
             "Шуақты",
             "Кездесу",
-            "Қазір ойнатылуда"
+            "Қазір ойнатылуда",
+            "Басқа терезелердің үстінен",
+            "Құлып экранын іске қосу үшін қажет",
+            "Хабарландыруларға қол жеткізу",
+            "Хабарландыру санағышы мен ойнатқыш үшін қажет",
+            "Қосулы",
+            "Өшірулі",
+            "Басқа терезелердің үстінен көрсетуге рұқсат беріңіз"
         ),
         "de" to listOf(
             "Animationen",
@@ -523,7 +558,14 @@ object Tr {
             "Geste / Leiste",
             "Sonnig",
             "Termin",
-            "Läuft gerade"
+            "Läuft gerade",
+            "Über anderen Apps anzeigen",
+            "Nötig, um den Sperrbildschirm zu starten",
+            "Zugriff auf Benachrichtigungen",
+            "Für Benachrichtigungszähler und Player erforderlich",
+            "An",
+            "Aus",
+            "Anzeige über anderen Apps erlauben"
         ),
         "fr" to listOf(
             "Animations",
@@ -605,7 +647,14 @@ object Tr {
             "Geste / Barre",
             "Ensoleillé",
             "Réunion",
-            "En cours de lecture"
+            "En cours de lecture",
+            "Affichage au-dessus des autres applis",
+            "Nécessaire pour lancer l'écran de verrouillage",
+            "Accès aux notifications",
+            "Nécessaire pour le compteur de notifications et le lecteur",
+            "Activé",
+            "Désactivé",
+            "Autorisez l'affichage au-dessus des autres applis"
         ),
         "es" to listOf(
             "Animaciones",
@@ -687,7 +736,14 @@ object Tr {
             "Gesto / Barra",
             "Soleado",
             "Reunión",
-            "Reproduciendo"
+            "Reproduciendo",
+            "Mostrar sobre otras apps",
+            "Necesario para iniciar la pantalla de bloqueo",
+            "Acceso a notificaciones",
+            "Necesario para el contador de notificaciones y el reproductor",
+            "Activado",
+            "Desactivado",
+            "Permite mostrar sobre otras apps"
         ),
         "it" to listOf(
             "Animazioni",
@@ -769,7 +825,14 @@ object Tr {
             "Gesto / Barra",
             "Soleggiato",
             "Riunione",
-            "In riproduzione"
+            "In riproduzione",
+            "Mostra sopra altre app",
+            "Necessario per avviare la schermata di blocco",
+            "Accesso alle notifiche",
+            "Necessario per il contatore notifiche e il lettore",
+            "Attivo",
+            "Disattivato",
+            "Consenti la visualizzazione sopra altre app"
         ),
         "pt" to listOf(
             "Animações",
@@ -851,7 +914,14 @@ object Tr {
             "Gesto / Barra",
             "Ensolarado",
             "Reunião",
-            "Tocando agora"
+            "Tocando agora",
+            "Sobrepor a outros apps",
+            "Necessário para iniciar a tela de bloqueio",
+            "Acesso às notificações",
+            "Necessário para o contador de notificações e o player",
+            "Ativado",
+            "Desativado",
+            "Permita a exibição sobre outros apps"
         ),
         "tr" to listOf(
             "Animasyonlar",
@@ -933,7 +1003,14 @@ object Tr {
             "Hareket / Çubuk",
             "Güneşli",
             "Toplantı",
-            "Şimdi çalıyor"
+            "Şimdi çalıyor",
+            "Diğer uygulamaların üzerinde göster",
+            "Kilit ekranını başlatmak için gerekli",
+            "Bildirim erişimi",
+            "Bildirim sayacı ve oynatıcı için gerekli",
+            "Açık",
+            "Kapalı",
+            "Diğer uygulamaların üzerinde göstermeye izin verin"
         ),
         "pl" to listOf(
             "Animacje",
@@ -1015,7 +1092,14 @@ object Tr {
             "Gest / Pasek",
             "Słonecznie",
             "Spotkanie",
-            "Teraz odtwarzane"
+            "Teraz odtwarzane",
+            "Wyświetlanie nad innymi aplikacjami",
+            "Wymagane do uruchomienia ekranu blokady",
+            "Dostęp do powiadomień",
+            "Wymagany dla licznika powiadomień i odtwarzacza",
+            "Włączone",
+            "Wyłączone",
+            "Zezwól na wyświetlanie nad innymi aplikacjami"
         ),
         "zh" to listOf(
             "动画",
@@ -1097,7 +1181,14 @@ object Tr {
             "手势 / 指示条",
             "晴",
             "会议",
-            "正在播放"
+            "正在播放",
+            "显示在其他应用上层",
+            "启动锁屏所需",
+            "通知访问权限",
+            "通知计数和播放器所需",
+            "已开启",
+            "已关闭",
+            "请允许显示在其他应用上层"
         ),
         "ja" to listOf(
             "アニメーション",
@@ -1179,7 +1270,14 @@ object Tr {
             "ジェスチャー / バー",
             "晴れ",
             "会議",
-            "再生中"
+            "再生中",
+            "他のアプリの上に重ねて表示",
+            "ロック画面の起動に必要です",
+            "通知へのアクセス",
+            "通知の件数とプレーヤーに必要です",
+            "オン",
+            "オフ",
+            "他のアプリの上に重ねて表示を許可してください"
         ),
         "ko" to listOf(
             "애니메이션",
@@ -1261,7 +1359,14 @@ object Tr {
             "제스처 / 바",
             "맑음",
             "회의",
-            "지금 재생 중"
+            "지금 재생 중",
+            "다른 앱 위에 표시",
+            "잠금 화면을 실행하는 데 필요합니다",
+            "알림 접근",
+            "알림 개수와 플레이어에 필요합니다",
+            "켜짐",
+            "꺼짐",
+            "다른 앱 위에 표시를 허용해 주세요"
         ),
         "ar" to listOf(
             "الرسوم المتحركة",
@@ -1343,7 +1448,14 @@ object Tr {
             "الإيماءة / الشريط",
             "مشمس",
             "اجتماع",
-            "قيد التشغيل الآن"
+            "قيد التشغيل الآن",
+            "العرض فوق التطبيقات الأخرى",
+            "مطلوب لتشغيل شاشة القفل",
+            "الوصول إلى الإشعارات",
+            "مطلوب لعدّاد الإشعارات والمشغّل",
+            "قيد التشغيل",
+            "متوقف",
+            "اسمح بالعرض فوق التطبيقات الأخرى"
         ),
         "hi" to listOf(
             "एनिमेशन",
@@ -1425,7 +1537,14 @@ object Tr {
             "जेस्चर / बार",
             "धूप",
             "बैठक",
-            "अभी चल रहा है"
+            "अभी चल रहा है",
+            "अन्य ऐप्स के ऊपर दिखाएँ",
+            "लॉक स्क्रीन शुरू करने के लिए आवश्यक",
+            "सूचनाओं तक पहुँच",
+            "सूचना काउंटर और प्लेयर के लिए आवश्यक",
+            "चालू",
+            "बंद",
+            "अन्य ऐप्स के ऊपर दिखाने की अनुमति दें"
         )
     )
 }
