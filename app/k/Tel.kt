@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -21,6 +22,8 @@ import android.os.StatFs
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -76,22 +79,66 @@ class Tel : Activity() {
         }
     }
 
+    // кнопка «назад»: стеклянный круг (liquid glass)
     inner class Back : View(this@Tel) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val hi = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val sh = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             color = Color.WHITE
-            strokeWidth = 2f * resources.displayMetrics.density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
 
+        init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
+
+        override fun setPressed(p: Boolean) {
+            super.setPressed(p)
+            val z = if (p) .9f else 1f
+            animate().scaleX(z).scaleY(z).setDuration(if (p) 120L else 320L)
+                .setInterpolator(if (p) DecelerateInterpolator() else OvershootInterpolator(3f)).start()
+        }
+
         override fun onDraw(c: Canvas) {
+            val d = resources.displayMetrics.density
             val w = width.toFloat()
             val h = height.toFloat()
+            val cx = w / 2
+            val cy = h / 2
+            val r = w / 2 - 4 * d
+            // мягкая тень
+            sh.color = 0x33001A5C
+            sh.maskFilter = BlurMaskFilter(5 * d, BlurMaskFilter.Blur.NORMAL)
+            c.drawCircle(cx, cy + 2 * d, r, sh)
+            // полупрозрачное «стекло»
+            fill.shader = RadialGradient(
+                cx - r * .3f, cy - r * .4f, r * 1.5f,
+                intArrayOf(0x66FFFFFF, 0x2EFFFFFF, 0x47FFFFFF), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP
+            )
+            c.drawCircle(cx, cy, r, fill)
+            // кромка: ярче сверху-слева и снизу-справа
+            rim.strokeWidth = 1.2f * d
+            rim.shader = LinearGradient(
+                cx - r, cy - r, cx + r, cy + r,
+                intArrayOf(0xE6FFFFFF.toInt(), 0x1FFFFFFF, 0x99FFFFFF.toInt()), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP
+            )
+            c.drawCircle(cx, cy, r - .6f * d, rim)
+            // блик сверху
+            hi.strokeWidth = 2.2f * d
+            hi.color = 0x8CFFFFFF.toInt()
+            hi.maskFilter = BlurMaskFilter(1.2f * d, BlurMaskFilter.Blur.NORMAL)
+            c.drawArc(RectF(cx - r + 4 * d, cy - r + 4 * d, cx + r - 4 * d, cy + r - 4 * d), 200f, 85f, false, hi)
+            // стрелка
+            ar.strokeWidth = 2f * d
             c.drawPath(Path().apply {
-                moveTo(w * .78f, h * .5f); lineTo(w * .22f, h * .5f)
-                moveTo(w * .46f, h * .26f); lineTo(w * .22f, h * .5f); lineTo(w * .46f, h * .74f)
-            }, p)
+                moveTo(cx + r * .44f, cy); lineTo(cx - r * .44f, cy)
+                moveTo(cx - r * .10f, cy - r * .34f); lineTo(cx - r * .44f, cy); lineTo(cx - r * .10f, cy + r * .34f)
+            }, ar)
         }
     }
 
@@ -149,7 +196,7 @@ class Tel : Activity() {
 
     // ---------- элементы ----------
 
-    private fun row(label: String, value: String, chev: Boolean, h: Int, extra: View? = null, f: (() -> Unit)? = null) =
+    private fun row(label: String, value: String, chev: Boolean, h: Int, extra: View? = null, wrap: Boolean = false, f: (() -> Unit)? = null) =
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = h.dp()
@@ -170,8 +217,14 @@ class Tel : Activity() {
                         textSize = 15f
                         gravity = Gravity.END
                         setTextColor(0xB3FFFFFF.toInt())
+                        if (wrap) {
+                            maxWidth = (resources.displayMetrics.widthPixels * .48f).toInt()
+                            maxLines = 3
+                        } else {
+                            setSingleLine()
+                        }
                     })
-                    if (extra != null) addView(extra, LinearLayout.LayoutParams(95.dp(), 3.dp()).apply {
+                    if (extra != null) addView(extra, LinearLayout.LayoutParams(-1, 3.dp()).apply {
                         topMargin = 6.dp()
                     })
                 }, LinearLayout.LayoutParams(-2, -2))
@@ -231,7 +284,7 @@ class Tel : Activity() {
             row("Название устройства", devName, true, 52) { go(Settings.ACTION_DEVICE_INFO_SETTINGS) },
             row("Память", stText, true, 58, Prog(stFrac)) { go(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
-        col.addView(card(row("Версия ОС", Build.DISPLAY, false, 53)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
+        col.addView(card(row("Версия ОС", Build.DISPLAY, false, 53, wrap = true)), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
         col.addView(card(row("Версия Android", "${Build.VERSION.RELEASE} ${Build.ID}", false, 53)),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12.dp() })
         col.addView(card(row("Обновление безопасности", Build.VERSION.SECURITY_PATCH, false, 53)),
@@ -249,23 +302,15 @@ class Tel : Activity() {
             clipToPadding = false
         }, FrameLayout.LayoutParams(-1, -1))
 
-        // тонкая метка у левого края
-        root.addView(View(this).apply {
-            background = GradientDrawable().apply { setColor(0xCCFFFFFF.toInt()); cornerRadius = 2.dp().toFloat() }
-        }, FrameLayout.LayoutParams(3.dp(), 62.dp()).apply {
-            leftMargin = 22.dp()
-            topMargin = (hpx * .255f).toInt()
-        })
-
         val back = Back().apply { setOnClickListener { finish() } }
-        val backLp = FrameLayout.LayoutParams(48.dp(), 48.dp()).apply {
-            leftMargin = 30.dp()
-            topMargin = 48.dp()
+        val backLp = FrameLayout.LayoutParams(54.dp(), 54.dp()).apply {
+            leftMargin = 23.dp()
+            topMargin = 40.dp()
         }
         root.addView(back, backLp)
 
         root.setOnApplyWindowInsetsListener { _, i ->
-            backLp.topMargin = i.systemWindowInsetTop + 20.dp()
+            backLp.topMargin = i.systemWindowInsetTop + 16.dp()
             back.layoutParams = backLp
             col.setPadding(27.dp(), 0, 27.dp(), i.systemWindowInsetBottom + 24.dp())
             i
