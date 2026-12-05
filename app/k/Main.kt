@@ -126,6 +126,8 @@ class Main : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Tr.init(this)
+        built = Tr.code
         hidden.addAll(sp.getStringSet("h", emptySet())!!)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
@@ -146,7 +148,7 @@ class Main : Activity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             visibility = View.GONE
             addView(TextView(context).apply {
-                text = "Готово"
+                text = tr("Готово")
                 textSize = 18f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -161,17 +163,17 @@ class Main : Activity() {
             visibility = View.GONE
             setPadding(8.dp(), 12.dp(), 8.dp(), 12.dp())
             val l = LinearLayout.LayoutParams(0, -2, 1f)
-            addView(btn(0, "Обои") {
+            addView(btn(0, tr("Обои")) {
                 try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), null)) } catch (e: Exception) {}
             }, l)
-            addView(btn(1, "Главная") {
+            addView(btn(1, tr("Главная")) {
                 sp.edit().putInt("home", pager.currentItem).apply()
-                Toast.makeText(context, "Главная страница: ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Главная страница") + ": ${pager.currentItem + 1}", Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(2, "Виджеты") {
-                Toast.makeText(context, "Виджеты: в следующей версии", Toast.LENGTH_SHORT).show()
+            addView(btn(2, tr("Виджеты")) {
+                Toast.makeText(context, tr("Виджеты: в следующей версии"), Toast.LENGTH_SHORT).show()
             }, l)
-            addView(btn(3, "Настройки") {
+            addView(btn(3, tr("Настройки")) {
                 openCfg(it)
             }, l)
         }
@@ -199,8 +201,11 @@ class Main : Activity() {
         load()
     }
 
+    private var built = ""
+
     override fun onResume() {
         super.onResume()
+        if (Tr.want(this) != built) { Tr.reload(this); recreate(); return }
         // список скрытых приложений мог измениться («Безопасность и конфиденциальность»)
         if (!edit) {
             val hs = sp.getStringSet("h", emptySet())!!
