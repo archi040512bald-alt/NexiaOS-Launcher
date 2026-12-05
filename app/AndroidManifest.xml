@@ -6,25 +6,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <intent><action android:name="org.adw.launcher.THEMES" /></intent>
-        <intent><action android:name="com.novalauncher.THEME" /></intent>
-        <intent><action android:name="com.anddoes.launcher.THEME" /></intent>
-        <intent><action android:name="com.gau.go.launcherex.theme" /></intent>
-        <intent><action android:name="com.fede.launcher.THEME_ICONPACK" /></intent>
-        <intent><action android:name="android.intent.action.DIAL" /></intent>
-        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.APP_MESSAGING" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.APP_BROWSER" />
-        </intent>
     </queries>
 
     <application
-        android:name="x.A"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:icon="@android:drawable/sym_def_app_icon"
@@ -65,19 +49,7 @@
             android:theme="@style/D" />
 
         <activity
-            android:name="x.Dok"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/D" />
-
-        <activity
-            android:name="x.Tel"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/D" />
-
-        <activity
-            android:name="x.Lng"
+            android:name="x.Bak"
             android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/D" />
