@@ -228,11 +228,26 @@ class Main : Activity() {
         }
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
-            if (SystemClock.uptimeMillis() - cardTime > 120_000) removeCard() else collapse(110)
+            val dt = SystemClock.uptimeMillis() - cardTime
+            when {
+                dt > 120_000 -> removeCard()
+                // приложение реально было на экране (лаунчер останавливался) -> сворачиваем
+                gone -> { gone = false; collapse(60) }
+                // запуск не удался: через 2 с карточка сворачивается сама
+                dt > 2000 -> collapse(0)
+                // иначе это ложный onResume посреди запуска — не трогаем карточку
+            }
         }
         if (blob != null) {
             if (SystemClock.uptimeMillis() - blobTime > 120_000) removeBlob() else collapseBlob(100)
         }
+    }
+
+    private var gone = false
+
+    override fun onStop() {
+        if (card != null) gone = true
+        super.onStop()
     }
 
     override fun onNewIntent(i: Intent?) {
@@ -417,6 +432,7 @@ class Main : Activity() {
 
     private fun expand(a: App, src: View) {
         removeCard()
+        gone = false
         rad = ar()
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
@@ -529,253 +545,6 @@ class Main : Activity() {
         placeBlob(1f)
         animBlob(false, ms(300), delay) { removeBlob() }
     }
-
-    private fun removeBlob() {
-        blobAnim?.cancel()
-        blob?.let { frame.removeView(it) }
-        blob = null
-    }
-
-    private fun removeCard() {
-        cardAnim?.cancel()
-        card?.let { frame.removeView(it) }
-        blurV?.let { frame.removeView(it) }
-        blurV = null
-        card = null
-        cardIcon = null
-        homeFx(0f)
-    }
-
-    private fun info(a: App) = try {
-        startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    } catch (e: Exception) {
-    }
-
-    // ---------- индикатор страниц ----------
-
-    private fun buildDots() {
-        dots.removeAllViews()
-        val n = pager.adapter!!.itemCount
-        if (n < 2) return
-        repeat(n) {
-            val d = View(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
-                alpha = .35f
-            }
-            dots.addView(d, LinearLayout.LayoutParams(6.dp(), 6.dp()).apply { setMargins(4.dp(), 0, 4.dp(), 0) })
-        }
-        mark(pager.currentItem)
-    }
-
-    private fun mark(p: Int) {
-        for (i in 0 until dots.childCount) {
-            dots.getChildAt(i).animate().alpha(if (i == p) 1f else .35f).setDuration(150).start()
-        }
-    }
-
-    // ---------- кнопки нижней панели ----------
-
-    inner class Ic(val k: Int) : View(this@Main) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = Color.WHITE
-            strokeWidth = 1.6f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-
-        override fun onDraw(c: Canvas) {
-            val s = width / 24f
-            c.scale(s, s)
-            when (k) {
-                0 -> { // обои
-                    c.drawRoundRect(3f, 4f, 21f, 20f, 3f, 3f, p)
-                    c.drawCircle(9f, 10f, 1.6f, p)
-                    c.drawPath(Path().apply {
-                        moveTo(3f, 17f); lineTo(9f, 12f); lineTo(14f, 16f); lineTo(17f, 13f); lineTo(21f, 17f)
-                    }, p)
-                }
-                1 -> { // главная
-                    c.drawPath(Path().apply {
-                        moveTo(3.5f, 11f); lineTo(12f, 3.5f); lineTo(20.5f, 11f)
-                        moveTo(5.5f, 9.5f); lineTo(5.5f, 18f); quadTo(5.5f, 20f, 7.5f, 20f)
-                        lineTo(16.5f, 20f); quadTo(18.5f, 20f, 18.5f, 18f); lineTo(18.5f, 9.5f)
-                        moveTo(9.5f, 20f); lineTo(9.5f, 15f); quadTo(9.5f, 13.5f, 12f, 13.5f)
-                        quadTo(14.5f, 13.5f, 14.5f, 15f); lineTo(14.5f, 20f)
-                    }, p)
-                }
-                2 -> { // виджеты
-                    c.drawRoundRect(3f, 4f, 21f, 20f, 3f, 3f, p)
-                    c.drawLine(3f, 10f, 21f, 10f, p)
-                    c.drawLine(10f, 10f, 10f, 20f, p)
-                }
-                else -> { // настройки (шестерёнка)
-                    val g = Path()
-                    for (t in 0 until 8) {
-                        for ((d, r) in listOf(-13f to 7.3f, -8f to 9.6f, 8f to 9.6f, 13f to 7.3f)) {
-                            val a = Math.toRadians((t * 45 + d).toDouble())
-                            val x = 12f + r * Math.cos(a).toFloat()
-                            val y = 12f + r * Math.sin(a).toFloat()
-                            if (t == 0 && d == -13f) g.moveTo(x, y) else g.lineTo(x, y)
-                        }
-                    }
-                    g.close()
-                    c.drawPath(g, p)
-                    c.drawCircle(12f, 12f, 3.2f, p)
-                }
-            }
-        }
-    }
-
-    private fun btn(k: Int, label: String, f: (View) -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        addView(FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0x33FFFFFF)
-                setStroke(1.dp(), 0x33FFFFFF)
-            }
-            addView(Ic(k), FrameLayout.LayoutParams(24.dp(), 24.dp(), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(64.dp(), 64.dp()))
-        addView(TextView(context).apply {
-            text = label
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
-            setPadding(0, 8.dp(), 0, 0)
-        }, LinearLayout.LayoutParams(-2, -2))
-        setOnClickListener { f(this) }
-    }
-
-    // ---------- сетка 4x6 ----------
-
-    inner class Cell : LinearLayout(this@Main) {
-        val img = ImageView(context)
-        val tv = TextView(context)
-        val ck = TextView(context)
-        private val box = FrameLayout(context)
-
-        init {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER
-            box.addView(img, FrameLayout.LayoutParams(52.dp(), 52.dp(), Gravity.CENTER))
-            ck.apply {
-                gravity = Gravity.CENTER
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                visibility = GONE
-            }
-            box.addView(ck, FrameLayout.LayoutParams(22.dp(), 22.dp(), Gravity.TOP or Gravity.END))
-            addView(box, LinearLayout.LayoutParams(64.dp(), 58.dp()))
-            tv.apply {
-                setTextColor(Color.WHITE)
-                textSize = 11f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
-                setPadding(4.dp(), 5.dp(), 4.dp(), 0)
-            }
-            addView(tv, LinearLayout.LayoutParams(-1, -2))
-        }
-
-        override fun setPressed(p: Boolean) {
-            super.setPressed(p)
-            val s = if (p) .88f else 1f
-            animate().scaleX(s).scaleY(s).setDuration(100).start()
-        }
-
-        private fun paint(a: App) {
-            val h = a.pkg in hidden
-            img.alpha = if (h) .5f else 1f
-            ck.text = if (h) "✓" else ""
-            ck.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                if (h) setColor(0xFF2F80FF.toInt()) else {
-                    setColor(0x55000000)
-                    setStroke(2.dp(), Color.WHITE)
-                }
-            }
-        }
-
-        // размеры из настроек «Иконки»
-        private fun style() {
-            val sz = sp.getInt("is", 52).dp()
-            val il = img.layoutParams
-            il.width = sz
-            il.height = sz
-            img.layoutParams = il
-            val bl = box.layoutParams
-            bl.width = sz + 12.dp()
-            bl.height = sz + 6.dp()
-            box.layoutParams = bl
-            tv.textSize = sp.getInt("ts", 11).toFloat()
-            tv.visibility = if (sp.getInt("tl", 1) == 1) VISIBLE else GONE
-        }
-
-        fun bind(a: App?) {
-            if (a == null) {
-                visibility = INVISIBLE
-                setOnClickListener(null)
-                setOnLongClickListener(null)
-                return
-            }
-            visibility = VISIBLE
-            style()
-            img.setImageDrawable(a.icon)
-            tv.text = a.label
-            if (edit) {
-                ck.visibility = VISIBLE
-                paint(a)
-                setOnLongClickListener(null)
-                setOnClickListener {
-                    if (!hidden.remove(a.pkg)) hidden.add(a.pkg)
-                    paint(a)
-                }
-            } else {
-                ck.visibility = GONE
-                img.alpha = 1f
-                setOnClickListener { launch(a, img) }
-                setOnLongClickListener { info(a); true }
-            }
-        }
-    }
-
-    inner class H(page: LinearLayout, val cells: List<Cell>) : RecyclerView.ViewHolder(page)
-
-    inner class Pg : RecyclerView.Adapter<H>() {
-        override fun getItemCount() = maxOf(1, (apps.size + PER - 1) / PER)
-
-        override fun onCreateViewHolder(p: ViewGroup, t: Int): H {
-            val cells = ArrayList<Cell>()
-            val page = LinearLayout(this@Main).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = RecyclerView.LayoutParams(-1, -1)
-                setPadding(8.dp(), 0, 8.dp(), 0)
-            }
-            repeat(ROWS) {
-                val row = LinearLayout(this@Main)
-                page.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
-                repeat(COLS) {
-                    val c = Cell()
-                    cells += c
-                    row.addView(c, LinearLayout.LayoutParams(0, -1, 1f))
-                }
-            }
-            return H(page, cells)
-        }
-
-        override fun onBindViewHolder(h: H, p: Int) {
-            h.cells.forEachIndexed { i, c -> c.bind(apps.getOrNull(p * PER + i)) }
-        }
-    }
-}
-
 
     private fun removeBlob() {
         blobAnim?.cancel()
