@@ -9,7 +9,7 @@ object Tr {
 
     private val sup = listOf("ru","en","uk","be","kk","de","fr","es","it","pt","tr","pl","zh","ja","ko","ar","hi")
 
-    private fun want(c: Context): String {
+    fun want(c: Context): String {
         val s = c.getSharedPreferences("p", 0).getString("lang", null)
         if (s != null && s in sup) return s
         val l = Locale.getDefault().language
