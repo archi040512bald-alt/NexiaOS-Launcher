@@ -492,7 +492,7 @@ class Cfg : Activity() {
             { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { soon() },
             { startActivity(Intent(this, Sec::class.java)) }, { startActivity(Intent(this, Bak::class.java)) },
             { about() }, { startActivity(Intent(this, Lng::class.java)) }, { startActivity(Intent(this, Pho::class.java)) },
-            { startActivity(Intent(this, Icn::class.java)) }, { sys(Settings.ACTION_SECURITY_SETTINGS) }
+            { startActivity(Intent(this, Icn::class.java)) }, { startActivity(Intent(this, Lck::class.java)) }
         )
         val groups = listOf(listOf(0, 1, 9, 2, 3, 10), listOf(4, 5), listOf(6, 7, 8))
 
