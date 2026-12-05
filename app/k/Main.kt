@@ -205,6 +205,7 @@ class Main : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Lks.sync(this)
         if (Tr.want(this) != built) { Tr.reload(this); recreate(); return }
         // список скрытых приложений мог измениться («Безопасность и конфиденциальность»)
         if (!edit) {
