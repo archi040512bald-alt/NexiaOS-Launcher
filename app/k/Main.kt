@@ -79,6 +79,7 @@ class Main : Activity() {
     private var by = 0f
     private var rad = 1f
     private var iv = ""
+    private var ik = ""
     private lateinit var hd: LinearLayout
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
@@ -231,6 +232,13 @@ class Main : Activity() {
             iv = k
             pager.adapter?.notifyDataSetChanged()
         }
+        // форма иконок / икон-пак изменились: перечитываем иконки
+        val sk = "${sp.getInt("ish", 0)}/${sp.getString("ipk", "")}"
+        if (sk != ik) {
+            val firstRun = ik.isEmpty()
+            ik = sk
+            if (!firstRun) load()
+        }
         // приложение закрылось: карточка сворачивается обратно в иконку
         if (card != null) {
             val dt = SystemClock.uptimeMillis() - cardTime
@@ -308,12 +316,15 @@ class Main : Activity() {
     private fun load() = bg.execute {
         val pm = packageManager
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val shape = sp.getInt("ish", 0)
+        val pk = sp.getString("ipk", "") ?: ""
+        val pack = if (pk.isNotEmpty()) Ik.openPack(pm, pk) else null
         val list = pm.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .map {
                 val p = it.activityInfo.packageName
                 App(
-                    it.loadLabel(pm).toString(), it.loadIcon(pm), p,
+                    it.loadLabel(pm).toString(), Ik.icon(this, pm, it, shape, pack), p,
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setClassName(p, it.activityInfo.name)
                 )
@@ -506,7 +517,7 @@ class Main : Activity() {
         fy = if (fresh) Shz.upY else -1f
         placeFly(0f)
         cardAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = ms(560)
+            duration = ms(480)
             startDelay = delay
             interpolator = LinearInterpolator()
             addUpdateListener { placeFly(it.animatedValue as Float) }
@@ -519,49 +530,38 @@ class Main : Activity() {
         }
     }
 
-    // фаза 1 (0..0,22): окно из полноэкранного уменьшается до «окна под пальцем»
-    // фаза 2: окно летит из этой точки в иконку по квадратичной дуге
+    // одно непрерывное движение без остановок: окно сжимается и летит из центра экрана в иконку
+    // по кривой, которую «тянет» к точке, где отпущен палец
+    private val flyEase = PathInterpolator(.3f, .65f, .2f, 1f)
+
     private fun placeFly(u: Float) {
         val c = card ?: return
         val ic = cardIcon ?: return
         val fw = frame.width.toFloat()
         val fh = frame.height.toFloat()
-        val sw = fw * .56f
-        val sh = fh * .56f
-        val sx = (if (fx >= 0f) fx * fw else fw / 2).coerceIn(sw / 2, fw - sw / 2)
-        val sy = (if (fy >= 0f) fy * fh else fh * .62f).coerceIn(sh / 2, fh - sh / 2)
+        // хвост кривой почти неподвижен: добиваем движение чуть раньше
+        val e = (flyEase.getInterpolation(u) / .995f).coerceAtMost(1f)
+        val z = 1f - (1f - e) * (1f - e)   // размер уменьшается быстрее, чем летит центр
+        val sx = (if (fx >= 0f) fx * fw else fw / 2).coerceIn(fw * .15f, fw * .85f)
+        val sy = (if (fy >= 0f) fy * fh else fh * .75f).coerceIn(fh * .3f, fh * .9f)
         val ix = rIcon[0] + rIcon[2] / 2f
         val iy = rIcon[1] + rIcon[3] / 2f
-        val cx: Float; val cy: Float; val w: Float; val h: Float; val g: Float
-        var bgA = 1f
-        if (u < .22f) {
-            val e = 1f - (1f - u / .22f).pow(3)
-            cx = fw / 2 + (sx - fw / 2) * e; cy = fh / 2 + (sy - fh / 2) * e
-            w = fw + (sw - fw) * e; h = fh + (sh - fh) * e
-            g = .3f * e
-        } else {
-            val e = iosEase.getInterpolation((u - .22f) / .78f)
-            val q = 1f - e
-            val p1x = sx + (ix - sx) * .25f
-            val p1y = sy + (iy - sy) * .55f
-            cx = q * q * sx + 2 * q * e * p1x + e * e * ix
-            cy = q * q * sy + 2 * q * e * p1y + e * e * iy
-            // размер доходит до иконки раньше, чем окно «приземлится» (хвост кривой длинный)
-            val z = (e / .8f).coerceAtMost(1f)
-            w = sw + (rIcon[2] - sw) * z; h = sh + (rIcon[3] - sh) * z
-            g = .3f + .7f * z
-            bgA = ((.75f - z) / .4f).coerceIn(0f, 1f)   // фон полностью растворяется до подлёта
-        }
+        val q = 1f - e
+        val cx = q * q * (fw / 2) + 2 * q * e * sx + e * e * ix
+        val cy = q * q * (fh / 2) + 2 * q * e * sy + e * e * iy
+        val w = fw + (rIcon[2] - fw) * z
+        val h = fh + (rIcon[3] - fh) * z
         clipR.set((cx - w / 2).toInt(), (cy - h / 2).toInt(), (cx + w / 2).toInt(), (cy + h / 2).toInt())
-        clipRad = ((44.dp() * (1 - g)) + rIcon[2] * .22f * g) * rad
+        clipRad = ((44.dp() * (1 - z)) + rIcon[2] * .22f * z) * rad
         c.invalidateOutline()
-        val sc = 1f + (40.dp() / rIcon[2].toFloat()) * (1 - g)
+        val sc = 1f + (40.dp() / rIcon[2].toFloat()) * (1 - z)
         ic.scaleX = sc
         ic.scaleY = sc
         ic.translationX = cx - rIcon[2] / 2f
         ic.translationY = cy - rIcon[3] / 2f
-        c.background.alpha = (bgA * 255).toInt()
-        homeFx(1 - g)
+        // фон окна растворяется, пока оно ещё заметно больше иконки (иначе остаётся «призрак»)
+        c.background.alpha = ((((.78f - z) / .45f).coerceIn(0f, 1f)) * 255).toInt()
+        homeFx(1 - z)
     }
 
     // ---------- настройки: капсула вырастает из кнопки на весь экран ----------
