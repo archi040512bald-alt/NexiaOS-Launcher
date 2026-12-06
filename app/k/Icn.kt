@@ -102,14 +102,14 @@ class Icn : Activity() {
     private fun pickShape() {
         AlertDialog.Builder(this)
             .setTitle(tr("Форма иконок"))
-            .setItems(Ik.SHAPES.map { tr(it) }.toTypedArray()) { _, w ->
+            .setItems(Shp.SHAPES.map { tr(it) }.toTypedArray()) { _, w ->
                 sp.edit().putInt("ish", w).apply()
                 recreate()
             }.show()
     }
 
     private fun pickPack() {
-        val list = Ik.packs(packageManager)
+        val list = Shp.packs(packageManager)
         val names = (listOf(tr("Нет")) + list.map { it.second }).toTypedArray()
         AlertDialog.Builder(this)
             .setTitle(tr("Пак иконок"))
@@ -147,10 +147,10 @@ class Icn : Activity() {
             orientation = LinearLayout.VERTICAL
             background = cardBg()
             clipToOutline = true
-            addView(choice(tr("Форма иконок"), tr(Ik.SHAPES[sp.getInt("ish", 0).coerceIn(0, Ik.SHAPES.size - 1)])) { pickShape() })
+            addView(choice(tr("Форма иконок"), tr(Shp.SHAPES[sp.getInt("ish", 0).coerceIn(0, Shp.SHAPES.size - 1)])) { pickShape() })
             addView(choice(
                 tr("Пак иконок"),
-                Ik.packs(packageManager).firstOrNull { it.first == sp.getString("ipk", "") }?.second ?: tr("Нет")
+                Shp.packs(packageManager).firstOrNull { it.first == sp.getString("ipk", "") }?.second ?: tr("Нет")
             ) { pickPack() })
             addView(slider(tr("Размер иконок"), "is", 40, 72, 52, 2) { "$it dp" })
             addView(toggle(tr("Подписи под иконками"), "tl", true))
