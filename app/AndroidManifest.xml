@@ -52,6 +52,18 @@
             android:theme="@style/D" />
 
         <activity
+            android:name="x.Smt"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
+
+        <activity
+            android:name="x.Wpk"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
+
+        <activity
             android:name="x.Bak"
             android:exported="false"
             android:screenOrientation="portrait"
