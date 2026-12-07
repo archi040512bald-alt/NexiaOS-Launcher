@@ -318,13 +318,13 @@ class Main : Activity() {
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val shape = sp.getInt("ish", 0)
         val pk = sp.getString("ipk", "") ?: ""
-        val pack = if (pk.isNotEmpty()) Ik.openPack(pm, pk) else null
+        val pack = if (pk.isNotEmpty()) Shp.openPack(pm, pk) else null
         val list = pm.queryIntentActivities(q, 0)
             .filter { it.activityInfo.packageName != packageName }
             .map {
                 val p = it.activityInfo.packageName
                 App(
-                    it.loadLabel(pm).toString(), Ik.icon(this, pm, it, shape, pack), p,
+                    it.loadLabel(pm).toString(), Shp.icon(this, pm, it, shape, pack), p,
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setClassName(p, it.activityInfo.name)
                 )
@@ -433,18 +433,20 @@ class Main : Activity() {
         blurV?.let { it.scaleX = sc; it.scaleY = sc; it.alpha = t }
     }
 
-    // снимок окна делает GPU асинхронно (PixelCopy): касание не подвисает.
-    // иконка на снимке — после уменьшения в 14 раз это лишь едва заметное пятно.
+    // Размытие фона. Снимок окна делает GPU асинхронно (PixelCopy), затем он уменьшается
+    // примерно в 24 раза, размывается на крошечной картинке (45×100 px — это доли миллисекунды)
+    // и растягивается обратно. Получается очень сильный блюр, а на кадр анимации
+    // меняются только alpha/scale одной картинки — FPS не страдает. Выключается в «Анимациях».
     private fun snapshot() {
+        if (sp.getInt("ab", 1) == 0) return
         try {
-            val bm = Bitmap.createBitmap(frame.width / 6, frame.height / 6, Bitmap.Config.ARGB_8888)
+            val bm = Bitmap.createBitmap(frame.width / 8, frame.height / 8, Bitmap.Config.ARGB_8888)
             PixelCopy.request(window, bm, { r ->
                 if (r != PixelCopy.SUCCESS || card == null) return@request
-                val small = Bitmap.createScaledBitmap(bm, frame.width / 14, frame.height / 14, true)
                 val v = ImageView(this).apply {
-                    setImageBitmap(small)
+                    setImageBitmap(strongBlur(bm))
                     scaleType = ImageView.ScaleType.FIT_XY
-                    setColorFilter(0xFF9A9A9A.toInt(), PorterDuff.Mode.MULTIPLY)
+                    setColorFilter(0xFF8A8A8A.toInt(), PorterDuff.Mode.MULTIPLY)
                     alpha = 0f
                 }
                 frame.addView(v, maxOf(frame.indexOfChild(card), 0), FrameLayout.LayoutParams(-1, -1))
@@ -452,6 +454,43 @@ class Main : Activity() {
                 homeFx(curT)
             }, Handler(Looper.getMainLooper()))
         } catch (e: Throwable) { blurV = null }
+    }
+
+    private fun strongBlur(src: Bitmap): Bitmap {
+        val w = maxOf(8, src.width / 3)
+        val h = maxOf(8, src.height / 3)
+        val tiny = Bitmap.createScaledBitmap(src, w, h, true)
+        var a = IntArray(w * h)
+        tiny.getPixels(a, 0, w, 0, 0, w, h)
+        var t = IntArray(w * h)
+        for (n in 0 until 3) {            // 3 прохода по рамке ≈ гауссово размытие
+            boxPass(a, t, w, h, true)
+            boxPass(t, a, w, h, false)
+        }
+        val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        o.setPixels(a, 0, w, 0, 0, w, h)
+        return o
+    }
+
+    private fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, horiz: Boolean) {
+        val r = 3
+        val n = if (horiz) w else h
+        val m = if (horiz) h else w
+        for (j in 0 until m) {
+            for (i in 0 until n) {
+                var ra = 0; var ga = 0; var ba = 0
+                for (k in -r..r) {
+                    val ii = (i + k).coerceIn(0, n - 1)
+                    val p = if (horiz) src[j * w + ii] else src[ii * w + j]
+                    ra += (p shr 16) and 255
+                    ga += (p shr 8) and 255
+                    ba += p and 255
+                }
+                val c = 2 * r + 1
+                val q = (0xFF shl 24) or ((ra / c) shl 16) or ((ga / c) shl 8) or (ba / c)
+                if (horiz) dst[j * w + i] = q else dst[i * w + j] = q
+            }
+        }
     }
 
     private val iosEase = PathInterpolator(.32f, .72f, 0f, 1f)
