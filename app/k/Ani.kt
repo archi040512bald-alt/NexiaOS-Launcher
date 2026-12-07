@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Switch
 
 @Suppress("DEPRECATION")
 class Ani : Activity() {
@@ -58,6 +59,28 @@ class Ani : Activity() {
         }
     }
 
+    private fun toggle(title: String, key: String, def: Boolean): LinearLayout {
+        val sw = Switch(this).apply {
+            isChecked = sp.getInt(key, if (def) 1 else 0) == 1
+            trackTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(0xFF2F80FF.toInt(), 0xFF3A3A3C.toInt())
+            )
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            setOnCheckedChangeListener { _, on -> sp.edit().putInt(key, if (on) 1 else 0).apply() }
+        }
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(22.dp(), 18.dp(), 22.dp(), 18.dp())
+            addView(TextView(context).apply {
+                text = title
+                textSize = 19f
+                setTextColor(Color.WHITE)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(sw, LinearLayout.LayoutParams(-2, -2))
+        }
+    }
+
     private fun cardBg() = GradientDrawable().apply {
         setColor(0xFF1F1F21.toInt())
         cornerRadius = 28.dp().toFloat()
@@ -89,6 +112,7 @@ class Ani : Activity() {
             addView(slider(tr("Пауза перед запуском"), "ap", 0, 500, 60, 10) { "$it ${tr("мс")}" })
             addView(slider(tr("Скругление углов"), "ar", 0, 200, 100, 10) { "$it%" })
             addView(slider(tr("Скорость анимации"), "as", 50, 200, 100, 5) { "$it%" })
+            addView(toggle(tr("Размытие фона"), "ab", true))
         }, LinearLayout.LayoutParams(-1, -2))
 
         col.addView(TextView(this).apply {
@@ -99,7 +123,7 @@ class Ani : Activity() {
             setPadding(0, 22.dp(), 0, 22.dp())
             background = cardBg()
             setOnClickListener {
-                sp.edit().remove("ap").remove("ar").remove("as").apply()
+                sp.edit().remove("ap").remove("ar").remove("as").remove("ab").apply()
                 recreate()
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14.dp() })
