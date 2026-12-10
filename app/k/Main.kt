@@ -486,6 +486,23 @@ class Main : Activity() {
     private var srcV: View? = null
     private var clipRad = 0f
     private var blurV: ImageView? = null
+    private var cst = 0   // вид карточки: 0 цвет+лого, 1 белая+лого, 2 белая без лого, 3 растягивание иконки
+
+    // иконка внутри карточки. cx, cy — центр, w, h — размер карточки, k — рост (0 иконка … 1 экран)
+    private fun cardIc(ic: ImageView, cx: Float, cy: Float, w: Float, h: Float, k: Float) {
+        if (cst == 3) {
+            ic.scaleX = w / rIcon[2]
+            ic.scaleY = h / rIcon[3]
+            ic.alpha = 1f
+        } else {
+            val sc = 1f + 40.dp() * k / rIcon[2]
+            ic.scaleX = sc
+            ic.scaleY = sc
+            ic.alpha = if (cst == 2) 1f - (k / .3f).coerceIn(0f, 1f) else 1f
+        }
+        ic.translationX = cx - rIcon[2] / 2f
+        ic.translationY = cy - rIcon[3] / 2f
+    }
 
     // карточка всегда во весь экран; растёт только вырез (outline) и масштаб иконки —
     // никаких layout-проходов на каждый кадр
@@ -501,11 +518,7 @@ class Main : Activity() {
         clipR.set(l.toInt(), tp.toInt(), (l + w).toInt(), (tp + h).toInt())
         clipRad = (rIcon[2] * .22f * (1 - t) + 44.dp() * t) * rad
         c.invalidateOutline()
-        val sc = (rIcon[2] + 40.dp() * t) / rIcon[2]
-        ic.scaleX = sc
-        ic.scaleY = sc
-        ic.translationX = l + w / 2 - rIcon[2] / 2f
-        ic.translationY = tp + h / 2 - rIcon[3] / 2f
+        cardIc(ic, l + w / 2, tp + h / 2, w, h, t)
         curT = t
         c.background.alpha = (((t / .3f).coerceAtMost(1f)) * 255).toInt()
         homeFx(t)
@@ -602,15 +615,19 @@ class Main : Activity() {
         removeCard()
         gone = false
         rad = ar()
+        cst = sp.getInt("acs", 0)
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height
         srcV = src
         src.alpha = 0f          // настоящая иконка исчезает: вместо неё летит карточка
         snapshot()              // снимок без неё
-        val ic = ImageView(this).apply { setImageDrawable(a.icon) }
+        val ic = ImageView(this).apply {
+            setImageDrawable(a.icon)
+            if (cst == 3) scaleType = ImageView.ScaleType.FIT_XY
+        }
         val c = FrameLayout(this).apply {
-            background = GradientDrawable().apply { setColor(avg(a)); alpha = 0 }
+            background = GradientDrawable().apply { setColor(if (cst == 1 || cst == 2) Color.WHITE else avg(a)); alpha = 0 }
             addView(ic, FrameLayout.LayoutParams(src.width, src.height, Gravity.TOP or Gravity.START))
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) { o.setRoundRect(clipR, clipRad) }
@@ -680,11 +697,7 @@ class Main : Activity() {
         clipR.set((cx - w / 2).toInt(), (cy - h / 2).toInt(), (cx + w / 2).toInt(), (cy + h / 2).toInt())
         clipRad = ((44.dp() * (1 - z)) + rIcon[2] * .22f * z) * rad
         c.invalidateOutline()
-        val sc = 1f + (40.dp() / rIcon[2].toFloat()) * (1 - z)
-        ic.scaleX = sc
-        ic.scaleY = sc
-        ic.translationX = cx - rIcon[2] / 2f
-        ic.translationY = cy - rIcon[3] / 2f
+        cardIc(ic, cx, cy, w, h, 1 - z)
         // фон окна растворяется, пока оно ещё заметно больше иконки (иначе остаётся «призрак»)
         c.background.alpha = ((((.78f - z) / .45f).coerceIn(0f, 1f)) * 255).toInt()
         homeFx(1 - z)
