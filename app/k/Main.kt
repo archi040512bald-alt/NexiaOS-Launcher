@@ -48,6 +48,9 @@ import android.view.animation.LinearInterpolator
 import android.view.PixelCopy
 import android.os.Handler
 import android.os.Looper
+import android.widget.PopupMenu
+import android.provider.MediaStore
+import android.content.pm.PackageManager
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -84,6 +87,13 @@ class Main : Activity() {
     private lateinit var bar: LinearLayout
     private lateinit var pager: ViewPager2
     private lateinit var dots: LinearLayout
+    private lateinit var dock: LinearLayout
+    private var dockApps = listOf<App>()
+    private var dv = ""
+
+    // док: список пакетов через запятую ("dock"), включён ли ("dk")
+    private fun dockPk() = (sp.getString("dock", "") ?: "").split(",").filter { it.isNotEmpty() }
+    private fun dockOn() = sp.getInt("dk", 1) == 1
     private val bg = Executors.newSingleThreadExecutor()
     private val sp by lazy { getSharedPreferences("p", 0) }
 
@@ -153,6 +163,18 @@ class Main : Activity() {
         }
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
 
+        // док-панель
+        dock = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(6.dp(), 10.dp(), 6.dp(), 10.dp())
+            background = GradientDrawable().apply {
+                cornerRadius = 30.dp().toFloat()
+                setColor(0x33FFFFFF)
+                setStroke(1.dp(), 0x22FFFFFF)
+            }
+        }
+
         // верхняя панель: «Готово»
         hd = LinearLayout(this).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -193,6 +215,7 @@ class Main : Activity() {
             addView(hd, LinearLayout.LayoutParams(-1, 56.dp()))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dots, LinearLayout.LayoutParams(-1, 28.dp()))
+            addView(dock, LinearLayout.LayoutParams(-1, -2).apply { setMargins(12.dp(), 0, 12.dp(), 4.dp()) })
             addView(bar, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 v.setPadding(0, i.systemWindowInsetTop + 8.dp(), 0, i.systemWindowInsetBottom + 8.dp())
@@ -231,6 +254,14 @@ class Main : Activity() {
         if (k != iv) {
             iv = k
             pager.adapter?.notifyDataSetChanged()
+            buildDock()
+        }
+        // настройки дока могли измениться
+        val d = "${dockOn()}/${sp.getString("dock", "")}"
+        if (d != dv) {
+            val firstRun = dv.isEmpty()
+            dv = d
+            if (!firstRun) refresh()
         }
         // форма иконок / икон-пак изменились: перечитываем иконки
         val sk = "${sp.getInt("ish", 0)}/${sp.getString("ipk", "")}"
@@ -306,9 +337,53 @@ class Main : Activity() {
     }
 
     private fun refresh() {
-        apps = if (edit) all else all.filter { it.pkg !in hidden }
+        val vis = all.filter { it.pkg !in hidden }
+        dockApps = if (dockOn()) dockPk().mapNotNull { p -> vis.firstOrNull { it.pkg == p } }.take(COLS) else emptyList()
+        val inDock = dockApps.map { it.pkg }.toSet()
+        apps = if (edit) all else vis.filter { it.pkg !in inDock }
         pager.adapter!!.notifyDataSetChanged()
         buildDots()
+        buildDock()
+    }
+
+    // ---------- док ----------
+
+    private fun buildDock() {
+        dock.removeAllViews()
+        dock.visibility = if (edit || dockApps.isEmpty()) View.GONE else View.VISIBLE
+        dockApps.forEach { a ->
+            val c = Cell()
+            c.bind(a, true)
+            dock.addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+    }
+
+    private fun toggleDock(a: App) {
+        val d = dockPk().filter { p -> all.any { it.pkg == p } }.toMutableList()
+        if (!d.remove(a.pkg)) {
+            if (d.size >= COLS) {
+                Toast.makeText(this, tr("Док заполнен"), Toast.LENGTH_SHORT).show()
+                return
+            }
+            d += a.pkg
+        }
+        sp.edit().putString("dock", d.joinToString(",")).apply()
+        dv = "${dockOn()}/${d.joinToString(",")}"
+        refresh()
+    }
+
+    // долгое нажатие: в док / из дока, сведения о приложении
+    private fun menu(a: App, v: View) {
+        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        PopupMenu(this, v).apply {
+            menu.add(0, 1, 0, if (a.pkg in dockPk()) tr("Убрать из дока") else tr("Добавить в док"))
+            menu.add(0, 2, 1, tr("О приложении"))
+            setOnMenuItemClickListener {
+                if (it.itemId == 1) toggleDock(a) else info(a)
+                true
+            }
+            show()
+        }
     }
 
     // ---------- данные ----------
@@ -330,6 +405,18 @@ class Main : Activity() {
                 )
             }
             .sortedBy { it.label.lowercase() }
+        // первый запуск: док по умолчанию — телефон, сообщения, браузер, камера
+        if (!sp.contains("dock")) {
+            val def = listOf(
+                Intent(Intent.ACTION_DIAL),
+                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+                Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            ).mapNotNull {
+                try { pm.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName } catch (e: Exception) { null }
+            }.filter { p -> p != "android" && list.any { it.pkg == p } }.distinct()
+            sp.edit().putString("dock", def.joinToString(",")).apply()
+        }
         runOnUiThread {
             all = list
             refresh()
@@ -877,7 +964,7 @@ class Main : Activity() {
             tv.visibility = if (sp.getInt("tl", 1) == 1) VISIBLE else GONE
         }
 
-        fun bind(a: App?) {
+        fun bind(a: App?, inDock: Boolean = false) {
             if (a == null) {
                 visibility = INVISIBLE
                 setOnClickListener(null)
@@ -888,6 +975,7 @@ class Main : Activity() {
             style()
             img.setImageDrawable(a.icon)
             tv.text = a.label
+            if (inDock) tv.visibility = GONE
             if (edit) {
                 ck.visibility = VISIBLE
                 paint(a)
@@ -900,7 +988,7 @@ class Main : Activity() {
                 ck.visibility = GONE
                 img.alpha = 1f
                 setOnClickListener { launch(a, img) }
-                setOnLongClickListener { info(a); true }
+                setOnLongClickListener { menu(a, this@Cell); true }
             }
         }
     }
