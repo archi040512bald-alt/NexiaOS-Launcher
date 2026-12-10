@@ -183,6 +183,7 @@ class Pho : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Tr.init(this)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -200,14 +201,14 @@ class Pho : Activity() {
             val used = total - st.availableBlocksLong * st.blockSizeLong
             val gbT = total / 1e9
             val std = listOf(16, 32, 64, 128, 256, 512, 1024, 2048).firstOrNull { it >= gbT } ?: gbT.toInt()
-            memTxt = String.format(Locale.US, "%.1f ГБ / %d ГБ", used / 1e9, std)
+            memTxt = String.format(Locale.US, "%.1f ${tr("ГБ")} / %d ${tr("ГБ")}", used / 1e9, std)
             frac = (used.toDouble() / total).toFloat()
         } catch (e: Exception) {
         }
 
         val sec = try { Build.VERSION.SECURITY_PATCH } catch (e: Exception) { "" }
 
-        // шапка: назад, NextOS и версия
+        // шапка: назад, NexiaOS и версия
         val hh = (resources.displayMetrics.heightPixels * 0.5f).toInt()
         val head = FrameLayout(this)
         head.addView(LBack(), FrameLayout.LayoutParams(46.dp(), 46.dp()).apply {
@@ -219,7 +220,8 @@ class Pho : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             addView(TextView(context).apply {
-                text = "NextOS"
+                text = "NexiaOS"
+                gravity = Gravity.CENTER
                 textSize = 62f
                 typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
                 setTextColor(Color.WHITE)
@@ -244,13 +246,13 @@ class Pho : Activity() {
         val gap = { LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14.dp() } }
         col.addView(
             card(
-                row("Название устройства", dev, true, { open(Settings.ACTION_DEVICE_INFO_SETTINGS) }),
-                row("Память", memTxt, true, { open(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, Bar(frac))
+                row(tr("Название устройства"), dev, true, { open(Settings.ACTION_DEVICE_INFO_SETTINGS) }),
+                row(tr("Память"), memTxt, true, { open(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, Bar(frac))
             ), gap()
         )
-        col.addView(card(row("Версия ОС", Build.DISPLAY, false, null)), gap())
-        col.addView(card(row("Версия Android", Build.VERSION.RELEASE + " " + Build.ID, false, null)), gap())
-        col.addView(card(row("Обновление безопасности", sec, false, null)), gap())
+        col.addView(card(row(tr("Версия ОС"), Build.DISPLAY, false, null)), gap())
+        col.addView(card(row(tr("Версия Android"), Build.VERSION.RELEASE + " " + Build.ID, false, null)), gap())
+        col.addView(card(row(tr("Обновление безопасности"), sec, false, null)), gap())
 
         val root = FrameLayout(this)
         root.addView(Bg(), FrameLayout.LayoutParams(-1, -1))
