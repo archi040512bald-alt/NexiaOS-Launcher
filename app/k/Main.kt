@@ -51,6 +51,12 @@ import android.os.Looper
 import android.widget.PopupMenu
 import android.provider.MediaStore
 import android.content.pm.PackageManager
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import androidx.recyclerview.widget.GridLayoutManager
+import kotlin.math.abs
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -118,6 +124,7 @@ class Main : Activity() {
             }
 
             override fun onScale(d: ScaleGestureDetector): Boolean {
+                if (drawer != null) return true
                 acc *= d.scaleFactor
                 if (!edit) {
                     // рабочий стол плавно «отъезжает» вслед за пальцами
@@ -139,7 +146,110 @@ class Main : Activity() {
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         sd.onTouchEvent(e)
+        swipe(e)
         return super.dispatchTouchEvent(e)
+    }
+
+    // ---------- меню приложений (свайп вверх) ----------
+
+    private var drawer: FrameLayout? = null
+    private var drawerList: RecyclerView? = null
+    private var dItems = listOf<App>()
+    private var sy = 0f
+    private var sx = 0f
+    private var track = false
+    private var topAtDown = false
+
+    private fun swipe(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                sy = e.rawY; sx = e.rawX; track = true
+                topAtDown = drawerList?.canScrollVertically(-1) == false
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> track = false
+            MotionEvent.ACTION_MOVE -> if (track) {
+                val dy = e.rawY - sy
+                val dx = e.rawX - sx
+                if (abs(dy) > 90.dp() && abs(dy) > abs(dx) * 1.6f) {
+                    track = false
+                    if (dy < 0 && drawer == null && !edit && card == null && sp.getInt("am", 0) == 1) openDrawer()
+                    else if (dy > 0 && drawer != null && topAtDown) closeDrawer()
+                }
+            }
+        }
+    }
+
+    private fun openDrawer() {
+        root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val src = all.filter { it.pkg !in hidden }.sortedBy { it.label.lowercase() }
+        dItems = src
+        val ad = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = dItems.size
+            override fun onCreateViewHolder(p: ViewGroup, t: Int): RecyclerView.ViewHolder {
+                val c = Cell().apply {
+                    layoutParams = RecyclerView.LayoutParams(-1, -2)
+                    setPadding(0, 10.dp(), 0, 10.dp())
+                }
+                return object : RecyclerView.ViewHolder(c) {}
+            }
+            override fun onBindViewHolder(h: RecyclerView.ViewHolder, p: Int) = (h.itemView as Cell).bind(dItems[p])
+        }
+        val search = EditText(this).apply {
+            hint = tr("Поиск приложений")
+            setHintTextColor(0x99FFFFFF.toInt())
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setSingleLine(true)
+            setPadding(20.dp(), 12.dp(), 20.dp(), 12.dp())
+            background = GradientDrawable().apply { cornerRadius = 24.dp().toFloat(); setColor(0x26FFFFFF) }
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(t: Editable?) {
+                    val q = t.toString().trim().lowercase()
+                    dItems = if (q.isEmpty()) src else src.filter { it.label.lowercase().contains(q) }
+                    ad.notifyDataSetChanged()
+                }
+                override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+                override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            })
+        }
+        val list = RecyclerView(this).apply {
+            layoutManager = GridLayoutManager(this@Main, COLS)
+            adapter = ad
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+        }
+        drawerList = list
+        val dr = FrameLayout(this).apply {
+            setBackgroundColor(0xE60E0E12.toInt())
+            isClickable = true
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(18.dp(), 8.dp(), 18.dp(), 10.dp()) })
+                addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+            }, FrameLayout.LayoutParams(-1, -1))
+            setOnApplyWindowInsetsListener { v, i ->
+                v.setPadding(0, i.systemWindowInsetTop + 8.dp(), 0, 0)
+                list.setPadding(8.dp(), 0, 8.dp(), i.systemWindowInsetBottom + 12.dp())
+                i
+            }
+            alpha = 0f
+            translationY = 60.dp().toFloat()
+        }
+        drawer = dr
+        frame.addView(dr, FrameLayout.LayoutParams(-1, -1))
+        dr.requestApplyInsets()
+        dr.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(DecelerateInterpolator(2f)).start()
+        root.animate().scaleX(.93f).scaleY(.93f).alpha(0f).setDuration(260).start()
+    }
+
+    private fun closeDrawer() {
+        val dr = drawer ?: return
+        drawer = null
+        drawerList = null
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(dr.windowToken, 0)
+        dr.animate().alpha(0f).translationY(60.dp().toFloat()).setDuration(220)
+            .withEndAction { frame.removeView(dr) }.start()
+        root.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start()
     }
 
     // ---------- жизненный цикл ----------
@@ -168,11 +278,7 @@ class Main : Activity() {
             gravity = Gravity.CENTER
             visibility = View.GONE
             setPadding(6.dp(), 10.dp(), 6.dp(), 10.dp())
-            background = GradientDrawable().apply {
-                cornerRadius = 30.dp().toFloat()
-                setColor(0x33FFFFFF)
-                setStroke(1.dp(), 0x22FFFFFF)
-            }
+            background = Glass.dock(sp, resources.displayMetrics.density)
         }
 
         // верхняя панель: «Готово»
@@ -256,6 +362,14 @@ class Main : Activity() {
             pager.adapter?.notifyDataSetChanged()
             buildDock()
         }
+        // жидкое стекло дока
+        val g = Glass.key(sp)
+        if (g != gk) {
+            gk = g
+            dock.background = Glass.dock(sp, resources.displayMetrics.density)
+        }
+        // меню приложений выключили
+        if (sp.getInt("am", 0) == 0) closeDrawer()
         // настройки дока могли измениться
         val d = "${dockOn()}/${sp.getString("dock", "")}"
         if (d != dv) {
@@ -288,6 +402,7 @@ class Main : Activity() {
     }
 
     private var gone = false
+    private var gk = ""
 
     override fun onStop() {
         if (card != null) gone = true
@@ -298,12 +413,14 @@ class Main : Activity() {
         super.onNewIntent(i)
         if (i?.hasCategory(Intent.CATEGORY_HOME) == true) {
             cancelLaunch()
-            if (edit) setEdit(false) else pager.setCurrentItem(sp.getInt("home", 0), true)
+            if (drawer != null) closeDrawer()
+            else if (edit) setEdit(false) else pager.setCurrentItem(sp.getInt("home", 0), true)
         }
     }
 
     override fun onBackPressed() {
-        if (edit) setEdit(false)
+        if (drawer != null) closeDrawer()
+        else if (edit) setEdit(false)
         else if (pager.currentItem != 0) pager.setCurrentItem(0, true)
     }
 
