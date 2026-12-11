@@ -489,7 +489,7 @@ class Cfg : Activity() {
             tr("О лаунчере"), tr("Язык"), tr("О телефоне"), tr("Иконки"), tr("Экран блокировки")
         )
         val acts = listOf<() -> Unit>(
-            { soon() }, { soon() }, { startActivity(Intent(this, Ani::class.java)) }, { startActivity(Intent(this, Smt::class.java)) },
+            { soon() }, { startActivity(Intent(this, Dck::class.java)) }, { startActivity(Intent(this, Ani::class.java)) }, { startActivity(Intent(this, Smt::class.java)) },
             { startActivity(Intent(this, Sec::class.java)) }, { startActivity(Intent(this, Bak::class.java)) },
             { about() }, { startActivity(Intent(this, Lng::class.java)) }, { startActivity(Intent(this, Pho::class.java)) },
             { startActivity(Intent(this, Icn::class.java)) }, { startActivity(Intent(this, Lck::class.java)) }
