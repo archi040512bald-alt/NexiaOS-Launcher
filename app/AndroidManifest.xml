@@ -49,6 +49,12 @@
             android:theme="@style/D" />
 
         <activity
+            android:name="x.Per"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/D" />
+
+        <activity
             android:name="x.Dck"
             android:exported="false"
             android:screenOrientation="portrait"
