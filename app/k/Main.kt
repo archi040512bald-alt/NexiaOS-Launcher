@@ -99,7 +99,7 @@ class Main : Activity() {
 
     // док: список пакетов через запятую ("dock"), включён ли ("dk")
     private fun dockPk() = (sp.getString("dock", "") ?: "").split(",").filter { it.isNotEmpty() }
-    private fun dockOn() = sp.getInt("dk", 1) == 1
+    private fun dockOn() = sp.gi("dk", 1) == 1
     private val bg = Executors.newSingleThreadExecutor()
     private val sp by lazy { getSharedPreferences("p", 0) }
 
@@ -172,7 +172,7 @@ class Main : Activity() {
                 val dx = e.rawX - sx
                 if (abs(dy) > 90.dp() && abs(dy) > abs(dx) * 1.6f) {
                     track = false
-                    if (dy < 0 && drawer == null && !edit && card == null && sp.getInt("am", 0) == 1) openDrawer()
+                    if (dy < 0 && drawer == null && !edit && card == null && sp.gi("am", 0) == 1) openDrawer()
                     else if (dy > 0 && drawer != null && topAtDown) closeDrawer()
                 }
             }
@@ -369,7 +369,7 @@ class Main : Activity() {
             dock.background = Glass.dock(sp, resources.displayMetrics.density)
         }
         // меню приложений выключили
-        if (sp.getInt("am", 0) == 0) closeDrawer()
+        if (sp.gi("am", 0) == 0) closeDrawer()
         // настройки дока могли измениться
         val d = "${dockOn()}/${sp.getString("dock", "")}"
         if (d != dv) {
@@ -732,7 +732,7 @@ class Main : Activity() {
         removeCard()
         gone = false
         rad = ar()
-        cst = sp.getInt("acs", 0)
+        cst = sp.gi("acs", 0)
         val loc = IntArray(2)
         src.getLocationInWindow(loc)
         rIcon[0] = loc[0]; rIcon[1] = loc[1]; rIcon[2] = src.width; rIcon[3] = src.height

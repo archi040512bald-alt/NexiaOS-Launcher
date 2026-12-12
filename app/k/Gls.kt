@@ -17,6 +17,10 @@ import android.graphics.drawable.GradientDrawable
 // «Жидкое стекло» для дока. Настройки (0..100) из экрана «Меню приложений и Док-бар»:
 // gr — отражение (блик), gs — сила (толщина и яркость линзы по краям),
 // ga — прозрачность, gb — обводка.
+// безопасное чтение числа: если в старых настройках под этим ключом лежит строка — сбрасываем её
+fun SharedPreferences.gi(k: String, d: Int): Int =
+    try { getInt(k, d) } catch (e: ClassCastException) { edit().remove(k).apply(); d }
+
 class Glass(private val d: Float, var radius: Float) : Drawable() {
     var refl = 60
     var str = 50
@@ -28,8 +32,8 @@ class Glass(private val d: Float, var radius: Float) : Drawable() {
     private val r = RectF()
 
     fun read(sp: SharedPreferences): Glass {
-        refl = sp.getInt("gr", 60); str = sp.getInt("gs", 50)
-        tr = sp.getInt("ga", 70); brd = sp.getInt("gb", 40)
+        refl = sp.gi("gr", 60); str = sp.gi("gs", 50)
+        tr = sp.gi("ga", 70); brd = sp.gi("gb", 40)
         invalidateSelf()
         return this
     }
@@ -98,7 +102,7 @@ class Glass(private val d: Float, var radius: Float) : Drawable() {
     companion object {
         // фон дока по настройкам: стекло или прежняя простая подложка
         fun dock(sp: SharedPreferences, d: Float): Drawable =
-            if (sp.getInt("lg", 1) == 1) Glass(d, 30 * d).read(sp)
+            if (sp.gi("lg", 1) == 1) Glass(d, 30 * d).read(sp)
             else GradientDrawable().apply {
                 cornerRadius = 30 * d
                 setColor(0x33FFFFFF)
@@ -106,6 +110,6 @@ class Glass(private val d: Float, var radius: Float) : Drawable() {
             }
 
         fun key(sp: SharedPreferences) =
-            "${sp.getInt("lg", 1)}/${sp.getInt("gr", 60)}/${sp.getInt("gs", 50)}/${sp.getInt("ga", 70)}/${sp.getInt("gb", 40)}"
+            "${sp.gi("lg", 1)}/${sp.gi("gr", 60)}/${sp.gi("gs", 50)}/${sp.gi("ga", 70)}/${sp.gi("gb", 40)}"
     }
 }

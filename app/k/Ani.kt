@@ -90,7 +90,7 @@ class Ani : Activity() {
                 text = "✓"
                 textSize = 20f
                 setTextColor(0xFF2F80FF.toInt())
-                visibility = if (sp.getInt(key, def) == i) View.VISIBLE else View.INVISIBLE
+                visibility = if (sp.gi(key, def) == i) View.VISIBLE else View.INVISIBLE
             }
             checks += ck
             if (i > 0) box.addView(View(this).apply { setBackgroundColor(0xFF2C2C2E.toInt()) },

@@ -60,9 +60,9 @@ class Dck : Activity() {
 
     private fun refresh() {
         pvDock.background = Glass.dock(sp, resources.displayMetrics.density)
-        val on = sp.getInt("dk", 1) == 1
+        val on = sp.gi("dk", 1) == 1
         pvDock.animate().alpha(if (on) 1f else 0f).translationY(if (on) 0f else 16.dp().toFloat()).setDuration(200).start()
-        val lg = sp.getInt("lg", 1) == 1
+        val lg = sp.gi("lg", 1) == 1
         glassBox.alpha = if (lg && on) 1f else .4f
         for (i in 0 until glassBox.childCount) setEnabledAll(glassBox.getChildAt(i), lg && on)
     }
@@ -75,7 +75,7 @@ class Dck : Activity() {
     // ---------- элементы ----------
 
     private fun slider(title: String, key: String, def: Int): LinearLayout {
-        val cur = sp.getInt(key, def)
+        val cur = sp.gi(key, def)
         val vt = TextView(this).apply { text = "$cur%"; textSize = 17f; setTextColor(0xFF8E8E93.toInt()) }
         val bar = SeekBar(this).apply {
             max = 100
@@ -108,7 +108,7 @@ class Dck : Activity() {
 
     private fun toggle(title: String, sub: String?, key: String, def: Boolean): LinearLayout {
         val sw = Switch(this).apply {
-            isChecked = sp.getInt(key, if (def) 1 else 0) == 1
+            isChecked = sp.gi(key, if (def) 1 else 0) == 1
             trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                 intArrayOf(0xFF2F80FF.toInt(), 0xFF3A3A3C.toInt())
