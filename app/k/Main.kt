@@ -57,6 +57,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.recyclerview.widget.GridLayoutManager
 import kotlin.math.abs
+import android.graphics.Typeface
 
 class App(val label: String, val icon: Drawable, val pkg: String, val intent: Intent)
 
@@ -265,6 +266,7 @@ class Main : Activity() {
 
         pager = ViewPager2(this).apply {
             adapter = Pg()
+            setPageTransformer(pageAnim())
             offscreenPageLimit = 1
             (getChildAt(0) as RecyclerView).overScrollMode = View.OVER_SCROLL_NEVER
             registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -362,6 +364,11 @@ class Main : Activity() {
             pager.adapter?.notifyDataSetChanged()
             buildDock()
         }
+        // анимация пролистывания и шрифт
+        animMode = sp.gi("pa", 0)
+        val f = Fnt.key(this)
+        if (fk == null) fk = f
+        else if (f != fk) { fk = f; recreate(); return }
         // жидкое стекло дока
         val g = Glass.key(sp)
         if (g != gk) {
@@ -378,7 +385,7 @@ class Main : Activity() {
             if (!firstRun) refresh()
         }
         // форма иконок / икон-пак изменились: перечитываем иконки
-        val sk = "${sp.getInt("ish", 0)}/${sp.getString("ipk", "")}"
+        val sk = "${sp.getInt("ish", 0)}/${sp.getString("ipk", "")}/${sp.gi("so", 1)}/${sp.gi("sm", 0)}"
         if (sk != ik) {
             val firstRun = ik.isEmpty()
             ik = sk
@@ -403,6 +410,32 @@ class Main : Activity() {
 
     private var gone = false
     private var gk = ""
+    private var animMode = 0
+    private var fk: String? = null
+
+    // анимация пролистывания экранов («Внешний вид и персонализация»)
+    private fun pageAnim() = ViewPager2.PageTransformer { v, pos ->
+        v.translationX = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.rotationY = 0f
+        v.pivotX = v.width / 2f; v.pivotY = v.height / 2f
+        val a = abs(pos)
+        when (animMode) {
+            1 -> if (a < 1f) {
+                val s = 1f - .18f * a
+                v.scaleX = s; v.scaleY = s; v.alpha = 1f - .6f * a
+            }
+            2 -> if (pos > 0f && pos < 1f) {
+                v.alpha = 1f - pos
+                v.translationX = -pos * v.width
+                val s = .78f + .22f * (1f - pos)
+                v.scaleX = s; v.scaleY = s
+            }
+            3 -> if (a < 1f) {
+                v.cameraDistance = 9000f * resources.displayMetrics.density
+                v.pivotX = if (pos < 0f) v.width.toFloat() else 0f
+                v.rotationY = 90f * pos
+            }
+        }
+    }
 
     override fun onStop() {
         if (card != null) gone = true
@@ -505,6 +538,21 @@ class Main : Activity() {
 
     // ---------- данные ----------
 
+    // сортировка из «Внешний вид и персонализация»: выкл / по алфавиту / по цвету иконки
+    private fun sortApps(l: List<App>): List<App> {
+        if (sp.gi("so", 1) == 0) return l
+        if (sp.gi("sm", 0) == 0) return l.sortedBy { it.label.lowercase() }
+        val hsv = FloatArray(3)
+        val k = HashMap<App, Triple<Int, Float, String>>()
+        l.forEach { a ->
+            Color.colorToHSV(avg(a), hsv)
+            // цветные — по тону, серые/белые/чёрные — в конце, от светлых к тёмным
+            k[a] = if (hsv[1] < .18f || hsv[2] < .18f) Triple(1, 1f - hsv[2], a.label.lowercase())
+            else Triple(0, hsv[0], a.label.lowercase())
+        }
+        return l.sortedWith(compareBy<App>({ k[it]!!.first }, { k[it]!!.second }, { k[it]!!.third }))
+    }
+
     private fun load() = bg.execute {
         val pm = packageManager
         val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -521,7 +569,7 @@ class Main : Activity() {
                         .setClassName(p, it.activityInfo.name)
                 )
             }
-            .sortedBy { it.label.lowercase() }
+            .let { sortApps(it) }
         // первый запуск: док по умолчанию — телефон, сообщения, браузер, камера
         if (!sp.contains("dock")) {
             val def = listOf(
@@ -1090,6 +1138,8 @@ class Main : Activity() {
             bl.width = sz + 12.dp()
             bl.height = sz + 6.dp()
             box.layoutParams = bl
+            val want = Fnt.get(context) ?: Typeface.DEFAULT
+            if (tv.typeface != want) tv.typeface = want
             tv.textSize = sp.getInt("ts", 11).toFloat()
             tv.visibility = if (sp.getInt("tl", 1) == 1) VISIBLE else GONE
         }
