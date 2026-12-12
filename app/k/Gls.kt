@@ -39,7 +39,7 @@ class Glass(private val d: Float, var radius: Float) : Drawable() {
 
     override fun draw(c: Canvas) {
         r.set(bounds)
-        if (r.width() <= 0f) return
+        if (r.width() <= 0f || r.height() <= 0f) return
         val rad = minOf(radius, r.height() / 2f)
         path.reset()
         path.addRoundRect(r, rad, rad, Path.Direction.CW)
